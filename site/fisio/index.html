@@ -782,7 +782,7 @@ addEventListener("hashchange", () => { const k=location.hash.slice(1); if (k && 
 async function iniciar(){
   if (!CONFIG.supabaseUrl){ store = DemoStore(); const k=location.hash.slice(1); if (V[k]&&k!=="atleta") view=k; return refresh(); }
   await new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"; s.onload=res; s.onerror=rej; document.head.append(s); });
-  const sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { db:{ schema:"fisio" }, auth:{ persistSession:true, autoRefreshToken:true } });
+  const sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { db:{ schema:"fisio" }, auth:{ persistSession:true, autoRefreshToken:true, storageKey:"fsc-fisio-sessao" } });
   store = SupaStore(sb);
   const { data } = await sb.auth.getSession();
   if (data.session) return refresh();
