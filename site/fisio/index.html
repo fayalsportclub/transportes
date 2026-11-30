@@ -300,7 +300,7 @@ function DemoStore(){
     async importarLista(rows){ req(clin()); for(const r of rows){ let a=D.atletas.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
       if(!a){ a={id:uid(),nome:r.nome,modalidade:r.modalidade,escalao:r.escalao,ativo:true,consentimento_data:null}; D.atletas.push(a); }
       if(r.tipo==="trat"){ if(!D.episodios.some(e=>e.atleta_id===a.id&&e.estado==="ativo")) abrir(a.id,{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar",fase:"tratamento",data_lesao:null,previsao_regresso:null}); }
-      else D.pedidos.push({id:uid(),atleta_id:a.id,criado_por:meId,criado_em:new Date().toISOString(),prioridade:"normal",localizacao:r.localizacao,estado:"pendente",episodio_id:null,observacoes:"Importado da lista de espera — completar dados do pedido"}); } },
+      else if(!D.pedidos.some(x=>x.atleta_id===a.id&&x.estado==="pendente"&&String(x.localizacao).toLowerCase()===String(r.localizacao).toLowerCase())) D.pedidos.push({id:uid(),atleta_id:a.id,criado_por:meId,criado_em:new Date().toISOString(),prioridade:"normal",localizacao:r.localizacao,estado:"pendente",episodio_id:null,observacoes:"Importado da lista de espera — completar dados do pedido"}); } },
   };
 }
 
@@ -346,11 +346,12 @@ function SupaStore(sb){
       if (error){ let m=error.message; try { m=(await error.context.json()).erro||m; } catch {} throw new Error(m); } return data; },
     async importarLista(rows){
       const at = ok(await sb.from("atletas").select("id,nome")); const eps = ok(await sb.from("episodios").select("atleta_id").eq("estado","ativo"));
+      const pend = ok(await sb.from("pedidos").select("atleta_id,localizacao").eq("estado","pendente"));
       for (const r of rows){
         let a = at.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
         if(!a){ a = ok(await sb.from("atletas").insert({nome:r.nome,modalidade:r.modalidade,escalao:r.escalao}).select("id,nome").single()); at.push(a); }
-        if(r.tipo==="trat"){ if(!eps.some(e=>e.atleta_id===a.id)) ok(await sb.rpc("abrir_episodio",{p_atleta:a.id,p_dados:{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar",fase:"tratamento"}})); }
-        else ok(await sb.from("pedidos").insert({atleta_id:a.id,localizacao:r.localizacao,observacoes:"Importado da lista de espera — completar dados do pedido"}));
+        if(r.tipo==="trat"){ if(!eps.some(e=>e.atleta_id===a.id)){ eps.push({atleta_id:a.id}); ok(await sb.rpc("abrir_episodio",{p_atleta:a.id,p_dados:{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar",fase:"tratamento"}})); } }
+        else if(!pend.some(x=>x.atleta_id===a.id&&String(x.localizacao).toLowerCase()===String(r.localizacao).toLowerCase())){ pend.push({atleta_id:a.id,localizacao:r.localizacao}); ok(await sb.from("pedidos").insert({atleta_id:a.id,localizacao:r.localizacao,observacoes:"Importado da lista de espera — completar dados do pedido"})); }
       } },
     async sair(){ await sb.auth.signOut(); location.reload(); }
   };
@@ -394,7 +395,9 @@ function ecraPassword(){
     toast("Palavra-passe guardada."); refresh(); });
 }
 async function refresh(){ try { S = await store.load(); if (!store.demo && S.me.mudar_password && S.me.papel !== "admin") return ecraPassword(); } catch(e){ root.innerHTML = `<div class="login"><img src="${CREST}" alt="Fayal Sport Club" style="width:72px;display:block;margin:0 auto 12px"><h2>Sem acesso</h2><p>${h(e.message)}</p>${store.sair?`<button class="btn p" data-act="sair" style="width:100%">Sair e entrar com outra conta</button>`:""}</div>`; return; } render(); }
-async function run(fn, msg){ try { await fn(); fecharModal(); if(msg) toast(msg); await refresh(); } catch(e){ toast("Erro: "+e.message); } }
+let ocupado = false;
+async function run(fn, msg){ if (ocupado) return; ocupado = true; document.querySelectorAll("#mf button, #mf input, #mf select, #mf textarea").forEach(b=>b.disabled=true);
+  try { await fn(); fecharModal(); if(msg) toast(msg); await refresh(); } catch(e){ toast("Erro: "+e.message); document.querySelectorAll("#mf button, #mf input, #mf select, #mf textarea").forEach(b=>b.disabled=false); } finally { ocupado = false; } }
 
 // ====== NAVEGAÇÃO ======
 function navItems(){
