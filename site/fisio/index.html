@@ -356,9 +356,10 @@ function SupaStore(sb){
     async importarLista(rows){
       const at = ok(await sb.from("atletas").select("id,nome,modalidade,escalao")); const eps = ok(await sb.from("episodios").select("atleta_id").eq("estado","ativo"));
       const pend = ok(await sb.from("pedidos").select("atleta_id,localizacao").eq("estado","pendente"));
+      const res={novos:0,completados:0,processos:0,atletas:0};
       for (const r of rows){
         let a = at.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
-        if(!a){ a = ok(await sb.from("atletas").insert({nome:r.nome,modalidade:r.modalidade,escalao:r.escalao}).select("id,nome,modalidade,escalao").single()); at.push(a); }
+        if(!a){ a = ok(await sb.from("atletas").insert({nome:r.nome,modalidade:r.modalidade,escalao:r.escalao}).select("id,nome,modalidade,escalao").single()); at.push(a); res.atletas++; }
         if(r.tipo==="form"){
           const da = {}; const atl = at.find(x=>x.id===a.id);
           if(r.modalidade && (!atl.modalidade)) da.modalidade=r.modalidade;
@@ -366,11 +367,13 @@ function SupaStore(sb){
           if(Object.keys(da).length) ok(await sb.from("atletas").update(da).eq("id",a.id));
           const campos = Object.fromEntries(CAMPOS_PEDIDO.filter(k=>r[k]!==undefined&&r[k]!==null&&r[k]!=="").map(k=>[k,r[k]]));
           const ex = ok(await sb.from("pedidos").select("id").eq("atleta_id",a.id).eq("estado","pendente").order("criado_em").limit(1));
-          if (ex.length) ok(await sb.from("pedidos").update(campos).eq("id",ex[0].id)); else ok(await sb.from("pedidos").insert({atleta_id:a.id,...campos}));
+          if (ex.length){ const up = ok(await sb.from("pedidos").update(campos).eq("id",ex[0].id).select("id")); if(!up.length) throw new Error(`Não foi possível atualizar o pedido de ${r.nome}`); res.completados++; }
+          else { ok(await sb.from("pedidos").insert({atleta_id:a.id,...campos})); res.novos++; }
           continue; }
         if(r.tipo==="trat"){ if(!eps.some(e=>e.atleta_id===a.id)){ eps.push({atleta_id:a.id}); ok(await sb.rpc("abrir_episodio",{p_atleta:a.id,p_dados:{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar",fase:"tratamento"}})); } }
-        else if(!pend.some(x=>x.atleta_id===a.id&&String(x.localizacao).toLowerCase()===String(r.localizacao).toLowerCase())){ pend.push({atleta_id:a.id,localizacao:r.localizacao}); ok(await sb.from("pedidos").insert({atleta_id:a.id,localizacao:r.localizacao,observacoes:"Importado da lista de espera — completar dados do pedido"})); }
-      } },
+        else if(!pend.some(x=>x.atleta_id===a.id&&String(x.localizacao).toLowerCase()===String(r.localizacao).toLowerCase())){ pend.push({atleta_id:a.id,localizacao:r.localizacao}); ok(await sb.from("pedidos").insert({atleta_id:a.id,localizacao:r.localizacao,observacoes:"Importado da lista de espera — completar dados do pedido"})); res.novos++; }
+      }
+      return res; },
     async sair(){ await sb.auth.signOut(); location.reload(); }
   };
 }
@@ -639,14 +642,17 @@ V.utilizadores = () => { if (!store.demo && !USERNAMES) store.conta({acao:"lista
 
 // ====== IMPORTAR LISTA (texto da lista de espera) ======
 const CAMPOS_PEDIDO = ["localizacao","data_inicio","como_surgiu","contexto","dor","edema","limitacao","capacidade","evolucao","avaliado_antes","tratamento_previo","observacoes","prioridade"];
+let ERROS_LEITURA = 0;
 function lerFormularios(txt){
-  const out=[];
-  for (const l of txt.split(/\n/)){ const m=l.trim().match(/^FSC-PEDIDO\s+(\{.*\})\s*$/); if(!m) continue;
-    try { const o=JSON.parse(m[1]); if(o.nome) out.push({tipo:"form",...o,modalidade:MODS[o.modalidade]?o.modalidade:null,escalao:o.escalao||"Por confirmar",localizacao:o.localizacao||"Por especificar"}); } catch {} }
+  const out=[]; ERROS_LEITURA = 0;
+  const t = txt.replace(/[\u201C\u201D\u201E\u00AB\u00BB\u2033]/g,'"').replace(/[\u00A0\u2060\u200B]/g," ");
+  for (const m of t.matchAll(/FSC-PEDIDO\s*(\{[^\n]*?\})(?=\s*(?:FSC-PEDIDO|$|\n))/g)){
+    try { const o=JSON.parse(m[1]); if(o.nome) out.push({tipo:"form",...o,nome:String(o.nome).trim(),modalidade:MODS[o.modalidade]?o.modalidade:null,escalao:o.escalao||"Por confirmar",localizacao:o.localizacao||"Por especificar"}); else ERROS_LEITURA++; }
+    catch { ERROS_LEITURA++; } }
   return out;
 }
 function lerLista(txt){
-  if (/FSC-PEDIDO\s+\{/.test(txt)) return lerFormularios(txt);
+  if (/FSC-PEDIDO/.test(txt)) return lerFormularios(txt);
   const out=[]; let sec="ped";
   for (let l of txt.replace(/[\u2060\u200b\u00a0]/g," ").split(/\n/)){
     l=l.trim(); if(!l) continue;
@@ -669,10 +675,10 @@ function lerLista(txt){
 function formImportar(){
   modal("Importar lista de espera", `<p class="small mute">Cole o texto da lista (como chega por WhatsApp). As linhas debaixo de «Tratamentos / Reavaliações» ficam como processos em curso (Por avaliar); as de «Pedidos de avaliação» ficam como pedidos pendentes. Atletas com o mesmo nome já existentes são reutilizados.</p>
   <textarea name="txt" style="min-height:260px" placeholder="TRATAMENTOS / REAVALIAÇÕES&#10;1. Nome – Futebol Juvenil&#10;&#10;PEDIDOS DE AVALIAÇÃO&#10;1. Nome – Voleibol (Ombro)"></textarea>`,
-  () => { const rows=lerLista(fd().txt||""); if(!rows.length) return toast("Não encontrei linhas numeradas na lista.");
+  () => { const txt=fd().txt||""; const rows=lerLista(txt); if(!rows.length) return toast(/FSC-PEDIDO/.test(txt)?"Erro: não consegui ler o bloco FSC-PEDIDO. Copie-o de novo, completo, sem alterações.":"Erro: não encontrei linhas numeradas na lista.");
     fecharModal(); const ex=n=>S.atletas.some(a=>a.nome.toLowerCase()===n.toLowerCase());
     modal(`Confirmar importação (${rows.length})`, `<table class="stack"><thead><tr><th>Tipo</th><th>Atleta</th><th>Modalidade</th><th>Escalão</th><th>Queixa</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.tipo==="trat"?"Tratamento":r.tipo==="form"?(S.pedidos.some(p=>p.estado==="pendente"&&S.atletas.find(a=>a.id===p.atleta_id&&a.nome.toLowerCase()===r.nome.toLowerCase()))?"Completa pedido existente":"Pedido novo (formulário)"):"Pedido"}${r.tipo==="form"&&r.prioridade==="urgente"?" "+chip("urgente","Urgente"):""}</td><td>${h(r.nome)}${ex(r.nome)?` <span class="small mute">(já existe)</span>`:""}</td><td>${h(modN(r.modalidade))}</td><td>${h(r.escalao)}</td><td>${r.tipo==="trat"?"—":h(r.localizacao)}</td></tr>`).join("")}</tbody></table>`,
-    async () => run(()=>store.importarLista(rows), `${rows.length} registos importados.`), "Importar"); }, "Pré-visualizar");
+    async () => { let r; await run(async()=>{ r = await store.importarLista(rows); }, null); if (r) toast(`Importação concluída: ${r.completados} pedido(s) completado(s), ${r.novos} novo(s)${r.atletas?`, ${r.atletas} atleta(s) criado(s)`:""}.`); else if (!document.getElementById("ov")) toast(`${rows.length} registos importados.`); }, "Importar"); }, "Pré-visualizar");
 }
 
 // ====== JANELAS (FORMULÁRIOS) ======
