@@ -379,7 +379,7 @@ const assiduidade = l => { const r = l.filter(m=>!["marcada","cancelada"].includ
   return {total:r.length, comp:n("compareceu"), atA:n("atrasado_atendido"), atN:n("atrasado_nao_atendido"), falt:n("faltou"), pct:r.length?Math.round((n("compareceu")+n("atrasado_atendido"))/r.length*100):null}; };
 
 function toast(t){ const d=document.createElement("div"); d.className="toast"; d.textContent=t; document.body.append(d); setTimeout(()=>d.remove(),2600); }
-async function refresh(){ try { S = await store.load(); } catch(e){ root.innerHTML = `<div class="login"><h2>Sem acesso</h2><p>${h(e.message)}</p></div>`; return; } render(); }
+async function refresh(){ try { S = await store.load(); } catch(e){ root.innerHTML = `<div class="login"><img src="${CREST}" alt="Fayal Sport Club" style="width:72px;display:block;margin:0 auto 12px"><h2>Sem acesso</h2><p>${h(e.message)}</p>${store.sair?`<button class="btn p" data-act="sair" style="width:100%">Sair e entrar com outra conta</button>`:""}</div>`; return; } render(); }
 async function run(fn, msg){ try { await fn(); fecharModal(); if(msg) toast(msg); await refresh(); } catch(e){ toast("Erro: "+e.message); } }
 
 // ====== NAVEGAÇÃO ======
