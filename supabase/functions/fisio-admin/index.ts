@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
       if (error) {
         return resp({ erro: /already|registered|exists/i.test(error.message) ? "Esse utilizador já existe" : error.message }, 400);
       }
-      const { error: e2 } = await fisio.from("perfis").insert({ id: c.user.id, ...p, mudar_password: p.papel !== "admin" });
+      const { error: e2 } = await fisio.from("perfis").insert({ id: c.user.id, ...p, username: user, mudar_password: p.papel !== "admin" });
       if (e2) { await adm.auth.admin.deleteUser(c.user.id); return resp({ erro: e2.message }, 400); }
       return resp({ id: c.user.id });
     }
@@ -73,6 +73,28 @@ Deno.serve(async (req) => {
       // Só retira/repõe o acesso à fisioterapia (não mexe noutras aplicações do clube)
       const { error } = await fisio.from("perfis").update({ ativo: b.ativo === true }).eq("id", b.id);
       return error ? resp({ erro: error.message }, 400) : resp({ ok: true });
+    }
+
+    if (b.acao === "listar") {
+      const { data: ps } = await fisio.from("perfis").select("id,username");
+      const out: Record<string, string> = {};
+      for (const p of ps || []) {
+        if (p.username) { out[p.id] = p.username; continue; }
+        const { data } = await adm.auth.admin.getUserById(p.id);
+        const em = data?.user?.email || "";
+        out[p.id] = em.endsWith("@" + DOM) ? em.slice(0, -(DOM.length + 1)) : em;
+      }
+      return resp(out);
+    }
+
+    if (b.acao === "apagar") {
+      if (b.id === u.user.id) return resp({ erro: "Não pode apagar a própria conta" }, 400);
+      const { error: e1 } = await fisio.from("perfis").delete().eq("id", b.id);
+      if (e1) return resp({ erro: "Este utilizador já tem registos na plataforma (pedidos, sessões…). Use «Suspender» em vez de apagar." }, 400);
+      // só apaga o login se a conta não for usada também nos transportes
+      const { data: tr } = await adm.from("profiles").select("id").eq("id", b.id).maybeSingle();
+      if (!tr) await adm.auth.admin.deleteUser(b.id);
+      return resp({ ok: true });
     }
 
     return resp({ erro: "Ação desconhecida" }, 400);

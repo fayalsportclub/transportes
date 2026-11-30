@@ -595,9 +595,11 @@ V.relatorios = () => {
   <div class="card"><h3>Gravidade (processos com alta)</h3>${grupo(e=>e.estado==="alta"?gravidade(diasAus(e)):null)}</div><div class="card"><h3>Por escalão</h3>${grupo(e=>tag(A(e.atleta_id)))}</div></div>`;
 };
 
-V.utilizadores = () => `<div class="top"><div><h1>Utilizadores</h1><p>Perfis e acessos. Os diretores só veem os atletas dos escalões atribuídos; sem modalidade, veem todas.</p></div><button class="btn p" data-act="novo-user">Novo utilizador</button></div>
-  <div class="card"><table class="stack"><thead><tr><th>Nome</th><th>Perfil</th><th>Modalidade</th><th>Escalões</th><th></th></tr></thead><tbody>
-  ${S.perfis.map(p=>`<tr style="${p.ativo===false?"opacity:.55":""}"><td><b>${h(p.nome)}</b>${p.ativo===false?" "+chip("recusado","Suspenso"):""}</td><td>${h(PAPEL[p.papel])}</td><td>${h(p.papel==="diretor"?(MODS[p.modalidade]||"Todas"):"—")}</td><td>${p.papel==="diretor"?h(p.escaloes?.length?p.escaloes.join(", "):"Todos"):"—"}</td><td><div class="row"><button class="btn s" data-act="editar-user" data-id="${h(p.id)}">Editar</button>${store.demo?"":`<button class="btn s" data-act="pw-user" data-id="${h(p.id)}">Palavra-passe</button>`}${p.id!==S.me.id?`<button class="btn s" data-act="estado-user" data-id="${h(p.id)}">${p.ativo===false?"Reativar":"Suspender"}</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`;
+let USERNAMES = null;
+V.utilizadores = () => { if (!store.demo && !USERNAMES) store.conta({acao:"listar"}).then(m=>{ USERNAMES=m||{}; if(view==="utilizadores") render(); }).catch(()=>{ USERNAMES={}; });
+  return `<div class="top"><div><h1>Utilizadores</h1><p>Perfis e acessos. Os diretores só veem os atletas dos escalões atribuídos; sem modalidade, veem todas.</p></div><button class="btn p" data-act="novo-user">Novo utilizador</button></div>
+  <div class="card"><table class="stack"><thead><tr><th>Nome</th><th>Utilizador</th><th>Perfil</th><th>Modalidade</th><th>Escalões</th><th></th></tr></thead><tbody>
+  ${S.perfis.map(p=>`<tr style="${p.ativo===false?"opacity:.55":""}"><td><b>${h(p.nome)}</b>${p.ativo===false?" "+chip("recusado","Suspenso"):""}</td><td>${store.demo?"—":(USERNAMES?h(USERNAMES[p.id]||"—"):`<span class="mute small">a carregar…</span>`)}</td><td>${h(PAPEL[p.papel])}</td><td>${h(p.papel==="diretor"?(MODS[p.modalidade]||"Todas"):"—")}</td><td>${p.papel==="diretor"?h(p.escaloes?.length?p.escaloes.join(", "):"Todos"):"—"}</td><td><div class="row"><button class="btn s" data-act="editar-user" data-id="${h(p.id)}">Editar</button>${store.demo?"":`<button class="btn s" data-act="pw-user" data-id="${h(p.id)}">Palavra-passe</button>`}${p.id!==S.me.id?`<button class="btn s" data-act="estado-user" data-id="${h(p.id)}">${p.ativo===false?"Reativar":"Suspender"}</button><button class="btn s d" data-act="apagar-user" data-id="${h(p.id)}">Apagar</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`; };
 
 // ====== IMPORTAR LISTA (texto da lista de espera) ======
 const CAMPOS_PEDIDO = ["localizacao","data_inicio","como_surgiu","contexto","dor","edema","limitacao","capacidade","evolucao","avaliado_antes","tratamento_previo","observacoes","prioridade"];
@@ -804,6 +806,8 @@ document.addEventListener("click", async ev => {
       await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:o.papel==="diretor"?nul(o.modalidade):null,escaloes:o.papel==="diretor"?arr(o.escaloes):[]}),"Utilizador guardado.");}); }
   if (act==="pw-user") return modal(`Nova palavra-passe — ${P(id).nome}`, `<label>Nova palavra-passe (mínimo 8 caracteres)</label><input type="password" name="password" minlength="8" autocomplete="new-password" required>`,
     async()=>{const o=fd(); if((o.password||"").length<8) return toast("Mínimo 8 caracteres."); await run(()=>store.conta({acao:"password",id,password:o.password}),"Palavra-passe alterada.");});
+  if (act==="apagar-user"){ const p=P(id); return modal(`Apagar utilizador — ${p.nome}`, `<p>A conta de <b>${h(p.nome)}</b> vai ser apagada e deixa de poder entrar. Esta ação não pode ser desfeita.</p><p class="small mute">Se a pessoa já registou pedidos ou sessões, a conta não é apagada: use «Suspender».</p>`,
+    async()=>{ await run(async()=>{ if(store.demo){ await store.guardarPerfil({id,ativo:false}); } else { await store.conta({acao:"apagar",id}); } USERNAMES=null; },"Utilizador apagado."); },"Apagar definitivamente"); }
   if (act==="estado-user"){ const p=P(id); return run(()=>store.conta({acao:"estado",id,ativo:p.ativo===false}), p.ativo===false?"Utilizador reativado.":"Utilizador suspenso."); }
 });
 document.addEventListener("submit", ev => { if (ev.target.id==="mf"){ ev.preventDefault(); onSubmit && onSubmit(); } });
