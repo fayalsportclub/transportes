@@ -32,6 +32,7 @@ Deno.serve(async (req) => {
       papel: PAPEIS.includes(b.papel) ? b.papel : "diretor",
       modalidade: b.papel === "diretor" && MODS.includes(b.modalidade) ? b.modalidade : null,
       escaloes: b.papel === "diretor" && Array.isArray(b.escaloes) ? b.escaloes.map(String) : [],
+      gere_encomendas: b.gere_encomendas === true,
     });
 
     if (b.acao === "criar") {

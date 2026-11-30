@@ -177,7 +177,7 @@ function seed(){
     {id:"u-admin",nome:"Sandro Pereira",papel:"admin",modalidade:null,escaloes:[],telemovel:""},
     {id:"u-rita",nome:"Carlos Garcia",papel:"fisio",modalidade:null,escaloes:[],telemovel:""},
     {id:"u-marco",nome:"Inês Botelho",papel:"fisio",modalidade:null,escaloes:[],telemovel:""},
-    {id:"u-selma",nome:"Selma Pereira",papel:"diretor",modalidade:null,escaloes:[],telemovel:""},
+    {id:"u-selma",nome:"Selma Pereira",papel:"diretor",modalidade:null,escaloes:[],telemovel:"",gere_encomendas:true},
     {id:"u-paulo",nome:"Paulo Dutra",papel:"diretor",modalidade:"futebol",escaloes:["Juvenis","Juniores"],telemovel:""},
     {id:"u-helena",nome:"Helena Costa",papel:"diretor",modalidade:"basquetebol",escaloes:[],telemovel:""},
     {id:"u-nuno",nome:"Nuno Garcia",papel:"diretor",modalidade:"voleibol",escaloes:["Sub-17"],telemovel:""}];
@@ -253,7 +253,7 @@ function seed(){
 // ====== CAMADA DE DADOS: DEMONSTRAÇÃO ======
 function seedReal(L){
   const T = hoje();
-  const perfis=[{id:"u-admin",nome:"Sandro Pereira",papel:"admin",modalidade:null,escaloes:[]},{id:"u-carlos",nome:"Carlos Garcia",papel:"fisio",modalidade:null,escaloes:[]},{id:"u-ines",nome:"Inês Botelho",papel:"fisio",modalidade:null,escaloes:[]},{id:"u-selma",nome:"Selma Pereira",papel:"diretor",modalidade:null,escaloes:[]}];
+  const perfis=[{id:"u-admin",nome:"Sandro Pereira",papel:"admin",modalidade:null,escaloes:[]},{id:"u-carlos",nome:"Carlos Garcia",papel:"fisio",modalidade:null,escaloes:[]},{id:"u-ines",nome:"Inês Botelho",papel:"fisio",modalidade:null,escaloes:[]},{id:"u-selma",nome:"Selma Pereira",papel:"diretor",modalidade:null,escaloes:[],gere_encomendas:true}];
   const atletas=[],episodios=[],pedidos=[];
   L.trat.forEach((x,i)=>{const id="t"+i; atletas.push({id,nome:x.nome,modalidade:x.modalidade,escalao:x.escalao,ativo:true,consentimento_data:null});
     episodios.push({id:"e"+i,atleta_id:id,pedido_id:null,aberto_em:"2026-11-30",aberto_por:"u-admin",data_lesao:null,regiao:"Várias/não especificada",lado:null,tecido:null,diagnostico:"Em tratamento — região e diagnóstico por atualizar",mecanismo:null,inicio:null,contexto:null,recidiva:false,fase:"tratamento",tratamento_tipos:[],tratamento_descricao:"",seguro_estado:"nao_ativado",disponibilidade:"por_avaliar",previsao_regresso:null,estado:"ativo",alta_em:null,alta_por:null,alta_criterios:[],alta_notas:""});});
@@ -277,7 +277,7 @@ function DemoStore(){
       const est = D.episodios.filter(e=>e.estado==="ativo"&&ids.has(e.atleta_id)).map(e=>({atleta_id:e.atleta_id,disponibilidade:e.disponibilidade,previsao_regresso:e.previsao_regresso,em_tratamento_desde:e.aberto_em,episodio_id:e.id,fase:e.fase,seguro_estado:e.seguro_estado,seguro_data:e.seguro_data,seguro_seguradora:e.seguro_seguradora,seguro_processo:e.seguro_processo}));
       const c = clin();
       return {me:me(),perfis:D.perfis,atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
-        episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:c?D.materiais:[],encomendas:c?D.encomendas:[],itens:c?D.itens:[]};
+        episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:(c||me().gere_encomendas)?D.materiais:[],encomendas:(c||me().gere_encomendas)?D.encomendas:[],itens:(c||me().gere_encomendas)?D.itens:[]};
     },
     async criarPedido(p){ const a=D.atletas.find(x=>x.id===p.atleta_id); req(a&&ve(a)); D.pedidos.push({id:uid(),criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...p}); },
     async fecharPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"sem_necessidade",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
@@ -295,6 +295,7 @@ function DemoStore(){
     async guardarEncomenda(e,it){ req(clin()); if(!e.id){e.id=uid();e.numero=Math.max(0,...D.encomendas.map(x=>x.numero))+1;e.criada_por=meId;e.criada_em=new Date().toISOString();D.encomendas.push(e);} else Object.assign(D.encomendas.find(x=>x.id===e.id),e);
       D.itens = D.itens.filter(i=>i.encomenda_id!==e.id).concat(it.map(i=>({...i,id:uid(),encomenda_id:e.id}))); },
     async estadoEncomenda(id,estado){ req(clin()); req(!["aprovada","recusada"].includes(estado)); D.encomendas.find(e=>e.id===id).estado=estado; },
+    async marcarEncomendada(id,email){ req(me().papel==="admin"||me().gere_encomendas); const e=D.encomendas.find(x=>x.id===id); if(e.estado!=="aprovada") throw new Error("A encomenda não está aprovada"); Object.assign(e,{estado:"encomendada",encomendada_em:new Date().toISOString(),encomendada_por:meId,fornecedor_email:email||e.fornecedor_email}); },
     async decidirEncomenda(id,ok,nota){ req(me().papel==="admin"); Object.assign(D.encomendas.find(e=>e.id===id),{estado:ok?"aprovada":"recusada",decisao_por:meId,decisao_em:new Date().toISOString(),decisao_nota:nota}); },
     async receberEncomenda(id,data){ req(clin()); const e=D.encomendas.find(x=>x.id===id); Object.assign(e,{estado:"recebida",recebida_em:data||hoje()});
       D.itens.filter(i=>i.encomenda_id===id&&i.material_id).forEach(i=>{const m=D.materiais.find(x=>x.id===i.material_id); if(m) m.stock=+m.stock+ +i.quantidade;}); },
@@ -346,6 +347,7 @@ function SupaStore(sb){
       if(it.length) ok(await sb.from("encomenda_itens").insert(it.map(i=>({...i,encomenda_id:enc.id}))));
     },
     async estadoEncomenda(id,estado){ ok(await sb.from("encomendas").update({estado}).eq("id",id)); },
+    async marcarEncomendada(id,email){ ok(await sb.rpc("marcar_encomendada",{p_encomenda:id,p_email:email||null})); },
     async decidirEncomenda(id,o,n){ ok(await sb.rpc("decidir_encomenda",{p_encomenda:id,p_aprovar:o,p_nota:n})); },
     async receberEncomenda(id,d){ ok(await sb.rpc("receber_encomenda",{p_encomenda:id,p_data:d||null})); },
     async guardarPerfil(p){ return this.conta({acao:p.id?"perfil":"criar",...p}); },
@@ -426,8 +428,9 @@ function navItems(){
   const pend = S.pedidos.filter(p=>p.estado==="pendente").length;
   const hojeN = S.marcacoes.filter(m=>diaDe(m.inicio)===hoje()&&m.estado==="marcada").length;
   const baixo = S.materiais.filter(m=>+m.stock < +m.stock_minimo).length;
-  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["atletas","Os meus atletas"]];
-  const it = [["painel","Painel"],["pedidos","Pedidos",pend],["agenda","Agenda",hojeN],["atletas","Atletas"],["material","Material",baixo],["relatorios","Relatórios"]];
+  const encAprov = S.encomendas.filter(e=>e.estado==="aprovada").length, encSub = S.encomendas.filter(e=>e.estado==="submetida").length;
+  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["atletas","Os meus atletas"],...(S.me.gere_encomendas?[["material","Encomendas",encAprov]]:[])];
+  const it = [["painel","Painel"],["pedidos","Pedidos",pend],["agenda","Agenda",hojeN],["atletas","Atletas"],["material","Material",S.me.papel==="admin"?encSub+encAprov||baixo:baixo],["relatorios","Relatórios"]];
   if (S.me.papel==="admin") it.push(["utilizadores","Utilizadores"]);
   return it;
 }
@@ -584,25 +587,29 @@ function cartaoEp(e){
 }
 
 V.material = () => {
-  const tabs = [["stock","Stock"],["encomendas","Encomendas"]];
+  if (!clin()) F.mat = "encomendas";
+  const tabs = clin() ? [["stock","Stock"],["encomendas","Encomendas"]] : [];
   const head = `<div class="top"><div><h1>Material</h1><p>Stock do gabinete e encomendas. As encomendas são aprovadas pela gestão do clube.</p></div>
-  <div class="row"><button class="btn" data-act="novo-mat">Novo material</button><button class="btn p" data-act="nova-enc">Nova encomenda</button></div></div>
+  ${clin()?`<div class="row"><button class="btn" data-act="novo-mat">Novo material</button><button class="btn p" data-act="nova-enc">Nova encomenda</button></div>`:""}</div>
   <div class="tabs">${tabs.map(([k,t])=>`<button class="${F.mat===k?"on":""}" data-f="mat" data-v="${k}">${t}</button>`).join("")}</div>`;
   if (F.mat==="stock") return head + `<div class="card"><table class="stack"><thead><tr><th>Material</th><th>Categoria</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Fornecedor</th><th>Ajustar</th></tr></thead><tbody>
   ${S.materiais.filter(m=>m.ativo!==false).sort((a,b)=>(+a.stock-+a.stock_minimo)-(+b.stock-+b.stock_minimo)).map(m=>`<tr><td><b>${h(m.nome)}</b></td><td>${h(CATMAT[m.categoria])}</td>
   <td class="num" style="${+m.stock<+m.stock_minimo?"color:var(--red);font-weight:700":""}">${h(m.stock)} ${h(m.unidade)}</td><td class="num">${h(m.stock_minimo)}</td><td>${h(m.fornecedor||"")}</td>
   <td><div class="row"><button class="btn s" data-act="stock" data-id="${h(m.id)}" data-d="-1" aria-label="Gastar um">−1</button><button class="btn s" data-act="stock" data-id="${h(m.id)}" data-d="1" aria-label="Somar um">+1</button><button class="btn s" data-act="editar-mat" data-id="${h(m.id)}">Editar</button></div></td></tr>`).join("")}</tbody></table></div>`;
-  const encs = S.encomendas.slice().sort((a,b)=>b.numero-a.numero);
-  return head + (encs.length?encs.map(e=>{const it=S.itens.filter(i=>i.encomenda_id===e.id); const tot=it.reduce((s,i)=>s+(+i.preco_unit||0)*+i.quantidade,0);
+  const fe = F.encEst || (clin()?"todas":"aprovada");
+  const ETABS = [["todas","Todas"],["submetida","A aguardar aprovação"],["aprovada","Aprovadas — por encomendar"],["encomendada","Encomendadas"],["recebida","Recebidas"],["recusada","Recusadas"]];
+  const encs = S.encomendas.filter(e=>fe==="todas"||e.estado===fe).sort((a,b)=>b.numero-a.numero);
+  const etabs = `<div class="tabs">${ETABS.map(([k,t])=>`<button class="${fe===k?"on":""}" data-f="encEst" data-v="${k}">${t} (${k==="todas"?S.encomendas.length:S.encomendas.filter(e=>e.estado===k).length})</button>`).join("")}</div>`;
+  return head + etabs + (encs.length?encs.map(e=>{const it=S.itens.filter(i=>i.encomenda_id===e.id); const tot=it.reduce((s,i)=>s+(+i.preco_unit||0)*+i.quantidade,0);
     const cls={rascunho:"recusado",submetida:"pendente",aprovada:"aceite",recusada:"indisponivel",encomendada:"condicionado",recebida:"apto"}[e.estado];
     return `<div class="card"><h3><span>Encomenda n.º ${h(e.numero)}${e.fornecedor?" · "+h(e.fornecedor):""}</span>${chip(cls,ENC[e.estado])}</h3>
     <table><thead><tr><th>Artigo</th><th class="num">Qtd.</th><th class="num">Preço un.</th><th class="num">Total</th></tr></thead><tbody>${it.map(i=>`<tr><td>${h(i.descricao)}</td><td class="num">${h(i.quantidade)}</td><td class="num">${i.preco_unit?(+i.preco_unit).toFixed(2)+" €":"—"}</td><td class="num">${i.preco_unit?((+i.preco_unit)*+i.quantidade).toFixed(2)+" €":"—"}</td></tr>`).join("")}
     <tr><td colspan="3"><b>Total estimado</b></td><td class="num"><b>${tot.toFixed(2)} €</b></td></tr></tbody></table>
-    <p class="small mute">Criada por ${h(nomeP(e.criada_por))} em ${fD(e.criada_em.slice(0,10))}${e.justificacao?` · ${h(e.justificacao)}`:""}${e.decisao_em?` · decisão de ${h(nomeP(e.decisao_por))} em ${fD(e.decisao_em.slice(0,10))}`:""}${e.decisao_nota?` — ${h(e.decisao_nota)}`:""}${e.recebida_em?` · recebida ${fD(e.recebida_em)}`:""}</p>
+    <p class="small mute">Criada por ${h(nomeP(e.criada_por))} em ${fD(e.criada_em.slice(0,10))}${e.justificacao?` · ${h(e.justificacao)}`:""}${e.decisao_em?` · decisão de ${h(nomeP(e.decisao_por))} em ${fD(e.decisao_em.slice(0,10))}`:""}${e.decisao_nota?` — ${h(e.decisao_nota)}`:""}${e.encomendada_em?` · encomendada por ${h(nomeP(e.encomendada_por))} em ${fD(e.encomendada_em.slice(0,10))}`:""}${e.recebida_em?` · recebida ${fD(e.recebida_em)}`:""}${e.fornecedor_email?` · ${h(e.fornecedor_email)}`:""}</p>
     <div class="row">${e.estado==="rascunho"?`<button class="btn s" data-act="editar-enc" data-id="${h(e.id)}">Editar</button><button class="btn s p" data-act="enc-estado" data-v="submetida" data-id="${h(e.id)}">Submeter para aprovação</button>`:""}
     ${e.estado==="submetida"&&S.me.papel==="admin"?`<button class="btn s p" data-act="enc-decidir" data-v="1" data-id="${h(e.id)}">Aprovar</button><button class="btn s d" data-act="enc-decidir" data-v="0" data-id="${h(e.id)}">Recusar</button>`:""}
-    ${e.estado==="aprovada"?`<button class="btn s" data-act="enc-estado" data-v="encomendada" data-id="${h(e.id)}">Marcar como encomendada</button>`:""}
-    ${["aprovada","encomendada"].includes(e.estado)?`<button class="btn s p" data-act="enc-receber" data-id="${h(e.id)}">Registar receção (soma ao stock)</button>`:""}</div></div>`;}).join(""):`<div class="card empty">Sem encomendas.</div>`);
+    ${e.estado==="aprovada"&&(S.me.papel==="admin"||S.me.gere_encomendas)?`<button class="btn s p" data-act="enc-email" data-id="${h(e.id)}">Enviar por email ao fornecedor</button><button class="btn s" data-act="enc-feita" data-id="${h(e.id)}">Marcar como encomendada</button>`:e.estado==="aprovada"?`<span class="small mute">A aguardar envio pela secretaria</span>`:""}
+    ${["aprovada","encomendada"].includes(e.estado)&&clin()?`<button class="btn s p" data-act="enc-receber" data-id="${h(e.id)}">Registar receção (soma ao stock)</button>`:""}</div></div>`;}).join(""):`<div class="card empty">Sem encomendas.</div>`);
 };
 
 V.relatorios = () => {
@@ -628,7 +635,7 @@ let USERNAMES = null;
 V.utilizadores = () => { if (!store.demo && !USERNAMES) store.conta({acao:"listar"}).then(m=>{ USERNAMES=m||{}; if(view==="utilizadores") render(); }).catch(()=>{ USERNAMES={}; });
   return `<div class="top"><div><h1>Utilizadores</h1><p>Perfis e acessos. Os diretores só veem os atletas dos escalões atribuídos; sem modalidade, veem todas.</p></div><button class="btn p" data-act="novo-user">Novo utilizador</button></div>
   <div class="card"><table class="stack"><thead><tr><th>Nome</th><th>Utilizador</th><th>Perfil</th><th>Modalidade</th><th>Escalões</th><th></th></tr></thead><tbody>
-  ${S.perfis.map(p=>`<tr style="${p.ativo===false?"opacity:.55":""}"><td><b>${h(p.nome)}</b>${p.ativo===false?" "+chip("recusado","Suspenso"):""}</td><td>${store.demo?"—":(USERNAMES?h(USERNAMES[p.id]||"—"):`<span class="mute small">a carregar…</span>`)}</td><td>${h(PAPEL[p.papel])}</td><td>${h(p.papel==="diretor"?(MODS[p.modalidade]||"Todas"):"—")}</td><td>${p.papel==="diretor"?h(p.escaloes?.length?p.escaloes.join(", "):"Todos"):"—"}</td><td><div class="row"><button class="btn s" data-act="editar-user" data-id="${h(p.id)}">Editar</button>${store.demo?"":`<button class="btn s" data-act="pw-user" data-id="${h(p.id)}">Palavra-passe</button>`}${p.id!==S.me.id?`<button class="btn s" data-act="estado-user" data-id="${h(p.id)}">${p.ativo===false?"Reativar":"Suspender"}</button><button class="btn s d" data-act="apagar-user" data-id="${h(p.id)}">Apagar</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`; };
+  ${S.perfis.map(p=>`<tr style="${p.ativo===false?"opacity:.55":""}"><td><b>${h(p.nome)}</b>${p.ativo===false?" "+chip("recusado","Suspenso"):""}</td><td>${store.demo?"—":(USERNAMES?h(USERNAMES[p.id]||"—"):`<span class="mute small">a carregar…</span>`)}</td><td>${h(PAPEL[p.papel])}</td><td>${h(p.papel==="diretor"?(MODS[p.modalidade]||"Todas"):"—")}</td><td>${p.papel==="diretor"?h(p.escaloes?.length?p.escaloes.join(", "):"Todos"):"—"}${p.gere_encomendas?" "+chip("f-tratamento","Encomendas"):""}</td><td><div class="row"><button class="btn s" data-act="editar-user" data-id="${h(p.id)}">Editar</button>${store.demo?"":`<button class="btn s" data-act="pw-user" data-id="${h(p.id)}">Palavra-passe</button>`}${p.id!==S.me.id?`<button class="btn s" data-act="estado-user" data-id="${h(p.id)}">${p.ativo===false?"Reativar":"Suspender"}</button><button class="btn s d" data-act="apagar-user" data-id="${h(p.id)}">Apagar</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`; };
 
 // ====== IMPORTAR LISTA (texto da lista de espera) ======
 const CAMPOS_PEDIDO = ["localizacao","data_inicio","como_surgiu","contexto","dor","edema","limitacao","capacidade","evolucao","avaliado_antes","tratamento_previo","observacoes","prioridade"];
@@ -753,14 +760,14 @@ function formEnc(e={}){
   const it = e.id ? S.itens.filter(i=>i.encomenda_id===e.id) : S.materiais.filter(m=>+m.stock<+m.stock_minimo).map(m=>({material_id:m.id,descricao:m.nome,quantidade:Math.max(1,(+m.stock_minimo*2)-+m.stock),preco_unit:m.preco_ref}));
   const linha = (i={}) => `<div class="f2 itl" style="grid-template-columns:minmax(0,3fr) minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px"><select name="material_id">${opts(Object.fromEntries(S.materiais.map(m=>[m.id,m.nome])),i.material_id||"","Outro (escrever)")}</select>
   <input type="number" name="quantidade" min="0" step="1" value="${h(i.quantidade||"")}" placeholder="Qtd."><input type="number" name="preco_unit" min="0" step="0.01" value="${h(i.preco_unit??"")}" placeholder="€ un."><input name="descricao" value="${h(i.descricao||"")}" placeholder="Descrição (se outro)" style="grid-column:1/-1"></div>`;
-  modal(e.id?`Encomenda n.º ${e.numero}`:"Nova encomenda de material", `<div class="f2"><div><label>Fornecedor</label><input name="fornecedor" value="${h(e.fornecedor||"")}"></div><div><label>Justificação</label><input name="justificacao" value="${h(e.justificacao||"")}"></div></div>
+  modal(e.id?`Encomenda n.º ${e.numero}`:"Nova encomenda de material", `<div class="f2"><div><label>Fornecedor</label><input name="fornecedor" value="${h(e.fornecedor||"")}"></div><div><label>Email do fornecedor</label><input type="email" name="fornecedor_email" value="${h(e.fornecedor_email||"")}"></div></div><label>Justificação</label><input name="justificacao" value="${h(e.justificacao||"")}">
   <label>Artigos ${e.id?"":"<span class='mute small'>(pré-preenchido com o material abaixo do mínimo)</span>"}</label><div id="itens">${(it.length?it:[{}]).map(linha).join("")}</div>
   <button type="button" class="btn s" data-act="mais-item" style="margin-top:8px">+ Artigo</button>
   <label>Ao guardar</label>${radios("acao",{rascunho:"Guardar como rascunho",submetida:"Submeter para aprovação"},"submetida")}<template id="tpl-item">${linha()}</template>`,
   async () => { const f=new FormData(document.getElementById("mf")); const mats=f.getAll("material_id"),q=f.getAll("quantidade"),pr=f.getAll("preco_unit"),ds=f.getAll("descricao");
     const itens = mats.map((m,i)=>({material_id:m||null,descricao:(m?S.materiais.find(x=>x.id===m)?.nome:ds[i])||ds[i],quantidade:+q[i],preco_unit:pr[i]===""?null:+pr[i]})).filter(i=>i.quantidade>0&&i.descricao);
     if(!itens.length) return toast("Acrescente pelo menos um artigo com quantidade.");
-    await run(()=>store.guardarEncomenda({...(e.id?{id:e.id,numero:e.numero,criada_por:e.criada_por,criada_em:e.criada_em}:{}),fornecedor:f.get("fornecedor"),justificacao:f.get("justificacao"),estado:f.get("acao")},itens),"Encomenda guardada."); });
+    await run(()=>store.guardarEncomenda({...(e.id?{id:e.id,numero:e.numero,criada_por:e.criada_por,criada_em:e.criada_em}:{}),fornecedor:f.get("fornecedor"),fornecedor_email:f.get("fornecedor_email")||null,justificacao:f.get("justificacao"),estado:f.get("acao")},itens),"Encomenda guardada."); });
 }
 
 // ====== EVENTOS ======
@@ -828,13 +835,25 @@ document.addEventListener("click", async ev => {
   if (act==="mais-item"){ document.getElementById("itens").insertAdjacentHTML("beforeend", document.getElementById("tpl-item").innerHTML); return; }
   if (act==="enc-estado") return run(()=>store.estadoEncomenda(id,b.dataset.v),"Encomenda atualizada.");
   if (act==="enc-decidir"){ const okv=b.dataset.v==="1"; return modal(okv?"Aprovar encomenda":"Recusar encomenda", `<label>Nota (opcional)</label><input name="nota">`, async()=>{const o=fd(); await run(()=>store.decidirEncomenda(id,okv,o.nota||null),okv?"Encomenda aprovada.":"Encomenda recusada.");},okv?"Aprovar":"Recusar"); }
+  if (act==="enc-email"||act==="enc-feita"){ const e=S.encomendas.find(x=>x.id===id); const it=S.itens.filter(i=>i.encomenda_id===id);
+    const assunto=`Encomenda Fayal Sport Club — material de fisioterapia (n.º ${e.numero})`;
+    const corpo=`Bom dia,\n\nEm nome do Fayal Sport Club, vimos por este meio encomendar o seguinte material para o gabinete de fisioterapia:\n\n${it.map(i=>`- ${i.quantidade} × ${i.descricao}`).join("\n")}\n\nAgradecemos a confirmação da encomenda, o prazo de entrega e o envio da fatura em nome do Fayal Sport Club (NIF 512010374).\n\nCom os melhores cumprimentos,\n${S.me.nome}\nFayal Sport Club`;
+    if (act==="enc-feita") return modal(`Marcar encomenda n.º ${e.numero} como encomendada`, `<p>Confirma que a encomenda já foi enviada ao fornecedor?</p>`, async()=>{ await run(()=>store.marcarEncomendada(id,e.fornecedor_email||""),"Encomenda marcada como encomendada."); },"Confirmar");
+    return modal(`Enviar encomenda n.º ${e.numero}`, `<label>Para</label><input type="email" name="para" id="enc-para" value="${h(e.fornecedor_email||"")}" placeholder="email do fornecedor">
+    <label>Assunto</label><input name="assunto" id="enc-assunto" value="${h(assunto)}"><label>Mensagem</label><textarea id="enc-corpo" style="min-height:240px">${h(corpo)}</textarea>
+    <div class="row" style="margin-top:10px"><button type="button" class="btn" data-act="enc-gmail">Abrir no Gmail</button><button type="button" class="btn" data-act="enc-copiar">Copiar texto</button></div>
+    <p class="small mute">Abre um email novo no Gmail da conta com sessão iniciada (use a do clube). Depois de enviar, carregue em «Marcar como encomendada».</p>`,
+    async()=>{ await run(()=>store.marcarEncomendada(id,document.getElementById("enc-para").value),"Encomenda marcada como encomendada."); },"Marcar como encomendada"); }
+  if (act==="enc-gmail"){ const u=`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(document.getElementById("enc-para").value)}&su=${encodeURIComponent(document.getElementById("enc-assunto").value)}&body=${encodeURIComponent(document.getElementById("enc-corpo").value)}`; window.open(u,"_blank","noopener"); return; }
+  if (act==="enc-copiar"){ const t=`${document.getElementById("enc-assunto").value}\n\n${document.getElementById("enc-corpo").value}`; try{ await navigator.clipboard.writeText(t); toast("Texto copiado."); }catch{ document.getElementById("enc-corpo").select(); toast("Texto selecionado: use Copiar."); } return; }
   if (act==="enc-receber") return modal("Registar receção", `<label>Data de receção</label><input type="date" name="data" value="${hoje()}"><p class="small mute">As quantidades dos artigos do catálogo são somadas ao stock.</p>`, async()=>{const o=fd(); await run(()=>store.receberEncomenda(id,o.data),"Receção registada e stock atualizado.");},"Confirmar receção");
   if (act==="novo-user"||act==="editar-user"){ const p=act==="editar-user"?P(id):{papel:"diretor",escaloes:[]}; return modal(p.id?"Editar utilizador":"Novo utilizador", `<label>Nome</label><input name="nome" value="${h(p.nome||"")}">
     ${!p.id&&!store.demo?`<div class="f2"><div><label>Utilizador (para entrar)</label><input name="username" autocapitalize="none" spellcheck="false" placeholder="ex.: carlos.garcia"></div><div><label>Palavra-passe inicial (mín. 8)</label><input type="password" name="password" autocomplete="new-password"></div></div>`:""}
     <div class="f2"><div><label>Perfil</label><select name="papel">${opts(PAPEL,p.papel)}</select></div><div><label>Modalidade (diretores)</label><select name="modalidade">${opts(MODS,p.modalidade||"","Todas (diretor geral)")}</select></div></div>
-    <label>Escalões a cargo (diretores; nenhum = todos os escalões)</label>${checks("escaloes",[...new Set(Object.values(ESCALOES).flat())],p.escaloes||[])}`,
+    <label>Escalões a cargo (diretores; nenhum = todos os escalões)</label>${checks("escaloes",[...new Set(Object.values(ESCALOES).flat())],p.escaloes||[])}
+    <label><input type="checkbox" name="gere_encomendas" value="1" ${p.gere_encomendas?"checked":""} style="width:auto;min-height:0"> Faz as encomendas de material (secretaria)</label>`,
     async()=>{const o=fd(); if(!o.nome) return toast("Indique o nome."); if(!p.id&&!store.demo&&(!o.username||!o.password)) return toast("Indique utilizador e palavra-passe.");
-      await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:o.papel==="diretor"?nul(o.modalidade):null,escaloes:o.papel==="diretor"?arr(o.escaloes):[]}),"Utilizador guardado.");}); }
+      await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:o.papel==="diretor"?nul(o.modalidade):null,escaloes:o.papel==="diretor"?arr(o.escaloes):[],gere_encomendas:!!o.gere_encomendas}),"Utilizador guardado.");}); }
   if (act==="pw-user") return modal(`Nova palavra-passe — ${P(id).nome}`, `<label>Nova palavra-passe (mínimo 8 caracteres)</label><input type="password" name="password" minlength="8" autocomplete="new-password" required>`,
     async()=>{const o=fd(); if((o.password||"").length<8) return toast("Mínimo 8 caracteres."); await run(()=>store.conta({acao:"password",id,password:o.password}),"Palavra-passe alterada.");});
   if (act==="apagar-user"){ const p=P(id); return modal(`Apagar utilizador — ${p.nome}`, `<p>A conta de <b>${h(p.nome)}</b> vai ser apagada e deixa de poder entrar. Esta ação não pode ser desfeita.</p><p class="small mute">Se a pessoa já registou pedidos ou sessões, a conta não é apagada: use «Suspender».</p>`,
