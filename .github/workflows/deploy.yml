@@ -43,7 +43,14 @@ jobs:
       - name: Base de dados (migrações)
         run: |
           supabase link --project-ref "$REF"
-          supabase db push --linked --include-all --yes
+          set +e
+          supabase db push --linked --include-all --yes 2>&1 | tee /tmp/push.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$RC" != "0" ]; then
+            grep -iE "error|erro|failed|ERROR:|SQLSTATE|At statement" /tmp/push.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done
+            exit "$RC"
+          fi
 
       - name: Função de administração
         run: supabase functions deploy admin --project-ref "$REF" --no-verify-jwt --use-api

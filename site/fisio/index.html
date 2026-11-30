@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FSC Fisio</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0b7350">
+<meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -14,7 +19,7 @@
    LAYOUT: barra lateral de navegação, conteúdo em cartões regrados; empilha no telemóvel */
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f5f2,#0f1512);--panel:light-dark(#fff,#18201b);--ink:light-dark(#14201a,#e8eee9);--mute:light-dark(#5d6b62,#9aa89f);
---line:light-dark(#dfe5e0,#2a352e);--fsc:#0f6b3a;--fsc2:light-dark(#e6f2ea,#173524);--red:#c0392b;--amb:#b97800;--grn:#1d8a4a;
+--line:light-dark(#dfe5e0,#2a352e);--fsc:#0b7350;--fscd:#0a5f43;--gold:#f5b50f;--fsc2:light-dark(#e4f3ec,#15342a);--red:#c0392b;--amb:#b97800;--grn:#1d8a4a;
 --redbg:light-dark(#fbe9e7,#3a1a16);--ambbg:light-dark(#fdf3dc,#36290d);--grnbg:light-dark(#e5f4ea,#14321f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -23,15 +28,15 @@ h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.1;m
 a{color:var(--fsc)}h1{font-size:32px}h2{font-size:22px}h3{font-size:18px}
 button,input,select,textarea{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
-nav.side{background:var(--fsc);color:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
-.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
-.brand b{font:700 22px "Barlow Semi Condensed";letter-spacing:.2px}.brand small{display:block;opacity:.8;font-size:13px}
+nav.side{background:linear-gradient(180deg,var(--fsc) 0%,var(--fscd) 100%);color:#fff;padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:12px;padding:4px 8px 18px}.crest{width:54px;height:auto;filter:drop-shadow(0 2px 3px #0005);flex:none}
+.brand b{font:700 22px "Barlow Semi Condensed",Barlow,sans-serif;letter-spacing:.2px}.brand small{display:block;opacity:.8;font-size:13px}
 nav.side a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;min-height:44px}
-nav.side a:hover{background:#ffffff1a}nav.side a.on{background:#fff;color:var(--fsc);font-weight:600}
+nav.side a:hover{background:#ffffff1a}nav.side a.on{background:#fff;color:var(--fsc);font-weight:600;box-shadow:inset 4px 0 0 var(--gold)}
 .badge{background:#fff;color:var(--fsc);border-radius:20px;font-size:13px;padding:0 8px;font-weight:700}
 nav.side a.on .badge{background:var(--fsc);color:#fff}
 .me{margin-top:auto;font-size:14px;padding:10px 8px;border-top:1px solid #ffffff33}
-.me select{width:100%;margin-top:6px;background:#0b5530;border:1px solid #ffffff55;color:#fff;border-radius:6px;padding:8px}
+.me select{width:100%;margin-top:6px;background:var(--fscd);border:1px solid #ffffff55;color:#fff;border-radius:6px;padding:8px}
 main{padding:24px clamp(14px,3vw,40px) 60px;max-width:1240px;width:100%}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
 .top p{margin:4px 0 0;color:var(--mute)}
@@ -41,7 +46,7 @@ main{padding:24px clamp(14px,3vw,40px) 60px;max-width:1240px;width:100%}
 .grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-.kpi b{display:block;font:700 clamp(28px,4vw,40px)/1 "Barlow Semi Condensed"}.kpi span{color:var(--mute);font-size:14px}
+.kpi b{display:block;font:700 clamp(28px,4vw,40px)/1 "Barlow Semi Condensed",Barlow,sans-serif}.kpi span{color:var(--mute);font-size:14px}
 .kpi.r b{color:var(--red)}.kpi.a b{color:var(--amb)}.kpi.g b{color:var(--fsc)}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer;font-weight:600;white-space:nowrap}
 .btn:hover{border-color:var(--fsc)}.btn.p{background:var(--fsc);color:#fff;border-color:var(--fsc)}.btn.d{color:var(--red)}
@@ -50,7 +55,7 @@ main{padding:24px clamp(14px,3vw,40px) 60px;max-width:1240px;width:100%}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{display:inline-block;border-radius:20px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
 .indisponivel{background:var(--redbg);color:var(--red)}.por_avaliar{background:light-dark(#e8eef8,#1b2433);color:light-dark(#2d5596,#9db8e6)}.upd{background:light-dark(#efe9fb,#2a2238);color:light-dark(#6a3fb3,#c7aef0)}.condicionado{background:var(--ambbg);color:var(--amb)}.apto{background:var(--grnbg);color:var(--grn)}
-.pendente{background:var(--ambbg);color:var(--amb)}.aceite{background:var(--grnbg);color:var(--grn)}.recusado{background:#8881;color:var(--mute)}
+.pendente{background:var(--ambbg);color:var(--amb)}.f-avaliacao{background:light-dark(#e8eef8,#1b2433);color:light-dark(#2d5596,#9db8e6)}.f-tratamento{background:var(--fsc2);color:var(--fsc)}.f-encaminhado{background:light-dark(#efe9fb,#2a2238);color:light-dark(#6a3fb3,#c7aef0)}.f-alta{background:#8881;color:var(--mute)}.seg{background:light-dark(#fff4d6,#3a2e0c);color:light-dark(#8a5a00,#f0c96a)}.aceite{background:var(--grnbg);color:var(--grn)}.recusado{background:#8881;color:var(--mute)}
 .urgente{background:var(--red);color:#fff}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:2px solid var(--line);padding:8px 6px}
@@ -81,9 +86,9 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 .tl{border-left:3px solid var(--fsc2);margin:10px 0 0 6px;padding-left:14px}
 .tl>div{margin:0 0 12px;position:relative}.tl>div:before{content:"";position:absolute;left:-21px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--fsc)}
 .soap{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 6px;font-size:14px;margin-top:4px}.soap b{color:var(--fsc)}
-.day{font:700 17px "Barlow Semi Condensed";margin:14px 0 6px;color:var(--fsc)}
+.day{font:700 17px "Barlow Semi Condensed",Barlow,sans-serif;margin:14px 0 6px;color:var(--fsc)}
 .ap{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
-.ap time{font:700 18px "Barlow Semi Condensed"}
+.ap time{font:700 18px "Barlow Semi Condensed",Barlow,sans-serif}
 .ap.cancelada,.ap.faltou{opacity:.55}
 .empty{color:var(--mute);padding:16px 0;text-align:center}
 .warn{background:var(--ambbg);border-radius:8px;padding:8px 12px;font-size:14px}
@@ -112,6 +117,7 @@ pre.wa{white-space:pre-wrap;background:var(--fsc2);border-radius:8px;padding:12p
 // Para usar a sério: preencher com o URL e a chave "anon public" do projeto Supabase do FSC.
 const CONFIG = { supabaseUrl: window.SB_URL || "", supabaseAnonKey: window.SB_KEY || "" };
 const DOMINIO_LOGIN = "transportes.fayalsportclub.pt";
+const CREST = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKsAAADwCAMAAABIf2QfAAABIFBMVEXXoaHKaGvb4tpqq5UmbEpjZh/cqxslbTqTx7WbkyDYJy0smHPX9ezczKaw0sf2/PrRrl6t3c2LtqZKkXhvt7d3PDC5U1io+Pa0tLTGO0OHeRh4jiesLS+s+6x6wanRfYPF696VzLoPe3t///+55dZzuXN//3+7O0QA///jvMJ/f385gTkftGo8pIF48rUA/wBSbUSilVAAfwAA/39usZq7fYKEvKrcwSfXwH4BhFgAAAD7uhH7/Pv7xBYIek/vGiTv6+tttJzVGyPMJSwveTbOqSb+/v5wiCpxdxiQlSfoFhzUtCXRqBrruCIJh2Hs19WsmiRTgjCwKCqzpCWShhmwmBtMey2LNS7YFR1VSzdOp4nnyMj0xSMxhmlIUzvGR0yDmTnlAAAAYHRSTlP////5/////+n///9c//Ar/57+/wP//wMD/////wPt/4i0AgJ2AwL/Af8C/wP/BAH//wICvv+9///+AP////7///7/////B//////////+///////////////+//////9z6NHMAAAgu0lEQVR42s2dB2PiurKATTEtgfTspm05u3vqPbe8TrEggE1vARJCCv//X7wZyUWyJdsk2bPX972cLEnwx2g0TWNJq7zBdXWMX63d3YPP/5Var4/wSq2vU4efv+7uWfizY+sfr7+N9up3sK7w697Xz0C5My6XSdm+CCmPd9br3MEuxX1n/WjWLyjSvYMcYhIX07vgpZ11Kvd1D37t/ZcfyWp9w6H/vN6RcvK8qRxK99j6UazWzyjSD+txCKfLO16nDkC4x7//CFbrGElTO+UYpEy6O9dI++6vZwXds4A0JqiNy2iv/lpW6+8V69MHBaladwnZSX19sdq+jBUks1day2nS7dls1k4rgde5XTAJfxnrMUz+a8mMIuS2NzercI3MaactxyXj609W5b31l7BaP6FQZba0Mx9VDfgfXIZhVKe3Ch1Zl0C01l/ACtN/94NMqLdThmnilUFepB1LRfsBRPvTl+/MChZn77NMqNnOCPAy5n6xOJlMisX9fVAGY9RpK0Sb26Mf+/uxWqipKZntb08BFUCTtVqjRq9kEWmrUwVsmboG63uxovXfLR3JlLA9Baz9IsW0WeEq7sOr87bK2KJB2MZ8adsZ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";
 // Dados iniciais para a versão local (lista de espera real). Vazio = dados fictícios.
 const DADOS_INICIAIS = null;
 
@@ -134,7 +140,12 @@ const MEC = {contacto:"Traumática com contacto",sem_contacto:"Traumática sem c
 const LADO = {esquerdo:"Esquerdo",direito:"Direito",bilateral:"Bilateral",central:"Central",na:"N/A"};
 const CATMAT = {consumivel:"Consumível",ligaduras:"Ligaduras/tape",medicacao_topica:"Géis/cremes",equipamento:"Equipamento",exercicio:"Material de exercício",outro:"Outro"};
 const ENC = {rascunho:"Rascunho",submetida:"A aguardar aprovação",aprovada:"Aprovada",recusada:"Recusada",encomendada:"Encomendada",recebida:"Recebida"};
-const MARC = {marcada:"Marcada",realizada:"Realizada",faltou:"Faltou",cancelada:"Cancelada"};
+const MARC = {marcada:"Marcada",compareceu:"Compareceu",atrasado_atendido:"Atrasado — atendido",atrasado_nao_atendido:"Atrasado — não atendido",faltou:"Faltou",cancelada:"Cancelada"};
+const MARC_CLS = {marcada:"pendente",compareceu:"apto",atrasado_atendido:"condicionado",atrasado_nao_atendido:"indisponivel",faltou:"indisponivel",cancelada:"recusado"};
+const PRES = {compareceu:"Compareceu",atrasado_atendido:"Chegou atrasado e foi atendido"};
+const FASE = {avaliacao:"Em avaliação",tratamento:"Em tratamento",encaminhado:"Encaminhado (médico/exames)",alta:"Alta"};
+const TRAT = ["Fisioterapia","Reforço/ginásio","Readaptação ao treino","Repouso relativo","Imobilização","Ligadura/órtese","Consulta médica","Exames complementares","Cirurgia"];
+const SEG = {nao_ativado:"Não ativado",a_participar:"A participar",participado:"Participado",aceite:"Aceite pela seguradora",recusado:"Recusado",encerrado:"Encerrado"};
 const PAPEL = {admin:"Gestão do clube",fisio:"Fisioterapeuta",diretor:"Diretor"};
 
 // ====== UTILITÁRIOS ======
@@ -186,11 +197,13 @@ function seed(){
       localizacao:`${reg} ${lado==="na"?"":lado}`.trim(),data_inicio:lesao,como_surgiu:ctx==="jogo"?"Durante o jogo de fim de semana":"No treino",contexto:ctx,dor:6,edema:true,limitacao:"Dificuldade em correr",
       capacidade:"nao_treina",evolucao:"igual",avaliado_antes:false,tratamento_previo:"",observacoes:"",estado:"aceite",resposta:"",respondido_por:fisio,respondido_em:addD(T,-o+1)+"T09:00",episodio_id:eid});
     episodios.push({id:eid,atleta_id:a.id,pedido_id:pid,aberto_em:addD(T,-o+1),aberto_por:fisio,data_lesao:lesao,regiao:reg,lado,tecido:tec,diagnostico:diag,mecanismo:mec,inicio:mec==="sobrecarga"?"gradual":"subito",contexto:ctx,recidiva:recid,
+      fase:alta?"alta":(ses<=1?"avaliacao":"tratamento"),tratamento_tipos:ses>1?["Fisioterapia","Reforço/ginásio"]:[],tratamento_descricao:ses>1?"Fisioterapia 2x/semana e reforço progressivo; readaptação ao treino a seguir.":"",
+      seguro_estado:"nao_ativado",seguro_data:null,seguro_seguradora:"",seguro_processo:"",seguro_notas:"",
       disponibilidade:alta?"apto":disp,previsao_regresso:alta?null:addD(T,7+ai%10),estado:alta?"alta":"ativo",alta_em:alta?addD(T,-alta):null,alta_por:alta?fisio:null,
       alta_criterios:alta?CRITERIOS.slice(0,5):[],alta_notas:alta?"Regresso progressivo à competição.":""});
     for (let s=0;s<ses;s++){
       const dt = addD(T,-o+1+s*3); if (dt>T) break;
-      sessoes.push({id:`s${sessoes.length}`,episodio_id:eid,data:dt,fisio_id:fisio,dor:Math.max(0,6-s*2),subjetivo:s?"Refere melhoria; dor ao sprint.":"Dor localizada desde a lesão.",
+      sessoes.push({id:`s${sessoes.length}`,episodio_id:eid,data:dt,fisio_id:fisio,presenca:s===1?"atrasado_atendido":"compareceu",dor:Math.max(0,6-s*2),subjetivo:s?"Refere melhoria; dor ao sprint.":"Dor localizada desde a lesão.",
         objetivo:s?"Edema reduzido, ADM quase completa.":"Edema, dor à palpação, marcha antálgica.",avaliacao:s?"Evolução favorável.":diag,plano:s?"Progredir carga e trabalho específico.":"Controlo de dor e edema, proteger.",
         tecnicas:s?["Exercício terapêutico","Treino propriocetivo","Terapia manual"]:["Avaliação","Crioterapia","Ligadura funcional"],plano_casa:"Exercícios de mobilidade 2x/dia",
         disponibilidade:s>=2?"condicionado":"indisponivel",proxima_sessao:null});
@@ -207,6 +220,8 @@ function seed(){
   mk(30,70,addD(T,-71),"Tornozelo","direito","Ligamento/cápsula articular","Entorse lateral grau II","sem_contacto","jogo","apto",5,48);
   mk(16,33,addD(T,-34),"Joelho","esquerdo","Ligamento/cápsula articular","Entorse LLI grau I","contacto","jogo","apto",4,15);
   mk(19,25,addD(T,-26),"Mão/dedos","direito","Ligamento/cápsula articular","Entorse interfalângica","contacto","treino","apto",2,19,"u-marco");
+  Object.assign(episodios[1],{fase:"encaminhado",tratamento_tipos:["Consulta médica","Exames complementares"],tratamento_descricao:"Encaminhado para ecografia da coxa."});
+  Object.assign(episodios[0],{seguro_estado:"participado",seguro_data:addD(T,-10),seguro_seguradora:"Seguradora da federação",seguro_processo:"2026/04512",seguro_notas:"Participação entregue pela secretaria."});
   const pend = [[4,"Gémeo direito",7,"Sentiu uma picada no sprint, no treino de ontem","treino","nao_treina","igual","urgente","u-paulo"],
                 [22,"Ombro esquerdo",4,"Dor progressiva nas últimas 2 semanas","treino","limitado","piorar","normal","u-helena"],
                 [27,"Joelho direito",3,"Dor após jogo, sem traumatismo","jogo","limitado","melhorar","normal","u-nuno"]];
@@ -218,6 +233,8 @@ function seed(){
     resposta:"Sintomas ligeiros e a melhorar; reavaliar se persistir.",respondido_por:"u-rita",respondido_em:addD(T,-14)+"T09:00",episodio_id:null});
   fichas.push({atleta_id:atletas[0].id,membro_dominante:"direito",posicao:"Médio",altura_cm:176,peso_kg:68,antecedentes:"Entorse do mesmo tornozelo em 2025",cirurgias:"",doencas:"",medicacao:"",alergias:"Sem alergias conhecidas",exame_medico_data:"2026-08-20",notas:""});
   const slots = [[0,"09:00",0,"u-rita"],[0,"10:00",6,"u-marco"],[0,"18:30",13,"u-rita"],[1,"09:30",28,"u-rita"],[1,"18:00",21,"u-marco"],[1,"19:00",24,"u-marco"],[2,"18:30",0,"u-rita"],[3,"18:00",6,"u-marco"],[3,"19:00",13,"u-rita"]];
+  [[-1,"18:00",0,"u-rita","compareceu"],[-1,"19:00",13,"u-rita","atrasado_atendido"],[-2,"18:30",6,"u-marco","faltou"],[-3,"18:00",28,"u-rita","atrasado_nao_atendido"],[-3,"19:00",21,"u-marco","compareceu"]]
+    .forEach(([d,t,ai,f,st],i)=>marcacoes.push({id:"mp"+i,atleta_id:atletas[ai].id,episodio_id:null,fisio_id:f,inicio:new Date(addD(T,d)+"T"+t).toISOString(),duracao_min:45,local:"Gabinete Alagoa",estado:st,notas:""}));
   slots.forEach(([d,t,ai,f],i)=>{const ep=episodios.find(e=>e.atleta_id===atletas[ai].id&&e.estado==="ativo");
     marcacoes.push({id:"m"+i,atleta_id:atletas[ai].id,episodio_id:ep?.id||null,fisio_id:f,inicio:new Date(addD(T,d)+"T"+t).toISOString(),duracao_min:45,local:f==="u-rita"?"Gabinete Alagoa":"Pavilhão Manuel de Arriaga",estado:"marcada",notas:""});});
   const materiais = [["Ligadura rígida 3,8 cm","ligaduras","rolo",6,12,"Farmácia Central"],["Kinesio tape 5 cm","ligaduras","rolo",4,6,"Sportmed"],["Pré-ligadura (underwrap)","ligaduras","rolo",15,10,"Sportmed"],
@@ -237,7 +254,7 @@ function seedReal(L){
   const perfis=[{id:"u-admin",nome:"Sandro Pereira",papel:"admin",modalidade:null,escaloes:[]},{id:"u-carlos",nome:"Carlos Garcia",papel:"fisio",modalidade:null,escaloes:[]},{id:"u-ines",nome:"Inês Botelho",papel:"fisio",modalidade:null,escaloes:[]},{id:"u-selma",nome:"Selma Pereira",papel:"diretor",modalidade:null,escaloes:[]}];
   const atletas=[],episodios=[],pedidos=[];
   L.trat.forEach((x,i)=>{const id="t"+i; atletas.push({id,nome:x.nome,modalidade:x.modalidade,escalao:x.escalao,ativo:true,consentimento_data:null});
-    episodios.push({id:"e"+i,atleta_id:id,pedido_id:null,aberto_em:"2026-11-30",aberto_por:"u-admin",data_lesao:null,regiao:"Várias/não especificada",lado:null,tecido:null,diagnostico:"Em tratamento — região e diagnóstico por atualizar",mecanismo:null,inicio:null,contexto:null,recidiva:false,disponibilidade:"por_avaliar",previsao_regresso:null,estado:"ativo",alta_em:null,alta_por:null,alta_criterios:[],alta_notas:""});});
+    episodios.push({id:"e"+i,atleta_id:id,pedido_id:null,aberto_em:"2026-11-30",aberto_por:"u-admin",data_lesao:null,regiao:"Várias/não especificada",lado:null,tecido:null,diagnostico:"Em tratamento — região e diagnóstico por atualizar",mecanismo:null,inicio:null,contexto:null,recidiva:false,fase:"tratamento",tratamento_tipos:[],tratamento_descricao:"",seguro_estado:"nao_ativado",disponibilidade:"por_avaliar",previsao_regresso:null,estado:"ativo",alta_em:null,alta_por:null,alta_criterios:[],alta_notas:""});});
   L.ped.forEach((x,i)=>{const id="q"+i; atletas.push({id,nome:x.nome,modalidade:x.modalidade,escalao:x.escalao,ativo:true,consentimento_data:null});
     pedidos.push({id:"p"+i,atleta_id:id,criado_por:"u-admin",criado_em:"2026-11-30T09:"+pad(i)+":00",prioridade:"normal",localizacao:x.localizacao,data_inicio:null,como_surgiu:"",contexto:null,dor:null,edema:null,limitacao:"",capacidade:null,evolucao:null,avaliado_antes:null,tratamento_previo:"",observacoes:"Importado da lista de espera de 30/11/2026 — completar dados do pedido",estado:"pendente",resposta:"",respondido_por:null,respondido_em:null,episodio_id:null});});
   return {perfis,atletas,pedidos,episodios,sessoes:[],fichas:[],marcacoes:[],materiais:[],encomendas:[],itens:[]};
@@ -250,12 +267,12 @@ function DemoStore(){
   const ve = a => clin() || (me().papel==="diretor" && (!me().modalidade || a.modalidade===me().modalidade) && (!me().escaloes.length || me().escaloes.includes(a.escalao)));
   const req = c => { if(!c) throw new Error("Sem permissão"); };
   const abrir = (atleta_id, dados, pedido_id=null) => { const id=uid();
-    D.episodios.push({id,atleta_id,pedido_id,aberto_em:hoje(),aberto_por:meId,estado:"ativo",alta_em:null,alta_por:null,alta_criterios:[],alta_notas:"",recidiva:false,disponibilidade:"indisponivel",...dados}); return id; };
+    D.episodios.push({id,atleta_id,pedido_id,aberto_em:hoje(),aberto_por:meId,estado:"ativo",alta_em:null,alta_por:null,alta_criterios:[],alta_notas:"",recidiva:false,disponibilidade:"indisponivel",fase:"avaliacao",tratamento_tipos:[],tratamento_descricao:"",seguro_estado:"nao_ativado",seguro_data:null,seguro_seguradora:"",seguro_processo:"",seguro_notas:"",...dados}); return id; };
   return {
     demo:true, perfisDemo:()=>D.perfis, setMe:id=>{meId=id},
     async load(){
       const at = D.atletas.filter(ve), ids = new Set(at.map(a=>a.id));
-      const est = D.episodios.filter(e=>e.estado==="ativo"&&ids.has(e.atleta_id)).map(e=>({atleta_id:e.atleta_id,disponibilidade:e.disponibilidade,previsao_regresso:e.previsao_regresso,em_tratamento_desde:e.aberto_em}));
+      const est = D.episodios.filter(e=>e.estado==="ativo"&&ids.has(e.atleta_id)).map(e=>({atleta_id:e.atleta_id,disponibilidade:e.disponibilidade,previsao_regresso:e.previsao_regresso,em_tratamento_desde:e.aberto_em,episodio_id:e.id,fase:e.fase,seguro_estado:e.seguro_estado,seguro_data:e.seguro_data,seguro_seguradora:e.seguro_seguradora,seguro_processo:e.seguro_processo}));
       const c = clin();
       return {me:me(),perfis:D.perfis,atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
         episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:c?D.materiais:[],encomendas:c?D.encomendas:[],itens:c?D.itens:[]};
@@ -266,7 +283,8 @@ function DemoStore(){
     async abrirEpisodio(a,ep){ req(clin()); return abrir(a,ep); },
     async atualizarEpisodio(id,patch){ req(clin()); Object.assign(D.episodios.find(e=>e.id===id),patch); },
     async criarSessao(s){ req(clin()); D.sessoes.push({id:uid(),fisio_id:meId,...s}); if(s.disponibilidade){const e=D.episodios.find(x=>x.id===s.episodio_id); if(e.estado==="ativo") e.disponibilidade=s.disponibilidade;} },
-    async darAlta(id,data,crit,notas){ req(clin()); Object.assign(D.episodios.find(e=>e.id===id),{estado:"alta",disponibilidade:"apto",alta_em:data||hoje(),alta_por:meId,alta_criterios:crit,alta_notas:notas}); },
+    async darAlta(id,data,crit,notas){ req(clin()); Object.assign(D.episodios.find(e=>e.id===id),{estado:"alta",fase:"alta",disponibilidade:"apto",alta_em:data||hoje(),alta_por:meId,alta_criterios:crit,alta_notas:notas}); },
+    async atualizarSeguro(id,o){ const e=D.episodios.find(x=>x.id===id); const a=D.atletas.find(x=>x.id===e.atleta_id); req(ve(a)); Object.assign(e,o); },
     async guardarFicha(f){ req(clin()); const i=D.fichas.findIndex(x=>x.atleta_id===f.atleta_id); i<0?D.fichas.push(f):D.fichas[i]=f; },
     async guardarAtleta(a){ req(clin()); if(a.id){Object.assign(D.atletas.find(x=>x.id===a.id),a);} else D.atletas.push({...a,id:uid(),ativo:true}); },
     async guardarMarcacao(m){ req(clin()); if(m.id){const o=D.marcacoes.find(x=>x.id===m.id); req(o.fisio_id===meId||me().papel==="admin"); Object.assign(o,m);} else { req(m.fisio_id===meId||me().papel==="admin"); D.marcacoes.push({...m,id:uid()}); } },
@@ -281,7 +299,7 @@ function DemoStore(){
     async conta(b){ req(me().papel==="admin"); if(b.acao==="estado") D.perfis.find(x=>x.id===b.id).ativo=b.ativo; },
     async importarLista(rows){ req(clin()); for(const r of rows){ let a=D.atletas.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
       if(!a){ a={id:uid(),nome:r.nome,modalidade:r.modalidade,escalao:r.escalao,ativo:true,consentimento_data:null}; D.atletas.push(a); }
-      if(r.tipo==="trat"){ if(!D.episodios.some(e=>e.atleta_id===a.id&&e.estado==="ativo")) abrir(a.id,{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar",data_lesao:null,previsao_regresso:null}); }
+      if(r.tipo==="trat"){ if(!D.episodios.some(e=>e.atleta_id===a.id&&e.estado==="ativo")) abrir(a.id,{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar",fase:"tratamento",data_lesao:null,previsao_regresso:null}); }
       else D.pedidos.push({id:uid(),atleta_id:a.id,criado_por:meId,criado_em:new Date().toISOString(),prioridade:"normal",localizacao:r.localizacao,estado:"pendente",episodio_id:null,observacoes:"Importado da lista de espera — completar dados do pedido"}); } },
   };
 }
@@ -309,6 +327,7 @@ function SupaStore(sb){
     async atualizarEpisodio(id,patch){ ok(await sb.from("episodios").update(patch).eq("id",id)); },
     async criarSessao(s){ ok(await sb.from("sessoes").insert(s)); },
     async darAlta(id,d,c,n){ ok(await sb.rpc("dar_alta",{p_episodio:id,p_data:d||null,p_criterios:c,p_notas:n})); },
+    async atualizarSeguro(id,o){ ok(await sb.rpc("atualizar_seguro",{p_episodio:id,p_estado:o.seguro_estado,p_data:o.seguro_data,p_seguradora:o.seguro_seguradora,p_processo:o.seguro_processo,p_notas:o.seguro_notas})); },
     async guardarFicha(f){ ok(await sb.from("fichas_clinicas").upsert(f)); },
     async guardarAtleta(a){ a.id ? ok(await sb.from("atletas").update(a).eq("id",a.id)) : ok(await sb.from("atletas").insert(a)); },
     async guardarMarcacao(m){ m.id ? ok(await sb.from("marcacoes").update(m).eq("id",m.id)) : ok(await sb.from("marcacoes").insert(m)); },
@@ -330,7 +349,7 @@ function SupaStore(sb){
       for (const r of rows){
         let a = at.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
         if(!a){ a = ok(await sb.from("atletas").insert({nome:r.nome,modalidade:r.modalidade,escalao:r.escalao}).select("id,nome").single()); at.push(a); }
-        if(r.tipo==="trat"){ if(!eps.some(e=>e.atleta_id===a.id)) ok(await sb.rpc("abrir_episodio",{p_atleta:a.id,p_dados:{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar"}})); }
+        if(r.tipo==="trat"){ if(!eps.some(e=>e.atleta_id===a.id)) ok(await sb.rpc("abrir_episodio",{p_atleta:a.id,p_dados:{regiao:"Várias/não especificada",diagnostico:"Em tratamento — região e diagnóstico por atualizar",disponibilidade:"por_avaliar",fase:"tratamento"}})); }
         else ok(await sb.from("pedidos").insert({atleta_id:a.id,localizacao:r.localizacao,observacoes:"Importado da lista de espera — completar dados do pedido"}));
       } },
     async sair(){ await sb.auth.signOut(); location.reload(); }
@@ -351,6 +370,13 @@ const tag = a => a ? `${MOD_ABR[a.modalidade]||"Modalidade ?"} ${a.escalao}` : "
 const modN = m => MODS[m] || "Por confirmar";
 const porAtualizar = a => !a.modalidade || /confirmar/i.test(a.escalao||"");
 const diasAus = e => dias(e.data_lesao||e.aberto_em, e.alta_em);
+const estadoCell = id => { const e = S.estado.find(x=>x.atleta_id===id); if(!e) return "";
+  return `<span class="row" style="gap:4px">${chip("f-"+e.fase,FASE[e.fase]||"")}${chip(e.disponibilidade,DISP[e.disponibilidade])}</span>`; };
+const seguroCell = (id, botao) => { const e = S.estado.find(x=>x.atleta_id===id); if(!e) return "";
+  const t = e.seguro_estado && e.seguro_estado!=="nao_ativado" ? chip("seg",SEG[e.seguro_estado]) : `<span class="small mute">Não ativado</span>`;
+  return `<span class="row" style="gap:6px">${t}${botao?`<button class="btn s" data-act="seguro" data-id="${h(e.episodio_id)}">Seguro</button>`:""}</span>`; };
+const assiduidade = l => { const r = l.filter(m=>!["marcada","cancelada"].includes(m.estado)); const n=k=>r.filter(m=>m.estado===k).length;
+  return {total:r.length, comp:n("compareceu"), atA:n("atrasado_atendido"), atN:n("atrasado_nao_atendido"), falt:n("faltou"), pct:r.length?Math.round((n("compareceu")+n("atrasado_atendido"))/r.length*100):null}; };
 
 function toast(t){ const d=document.createElement("div"); d.className="toast"; d.textContent=t; document.body.append(d); setTimeout(()=>d.remove(),2600); }
 async function refresh(){ try { S = await store.load(); } catch(e){ root.innerHTML = `<div class="login"><h2>Sem acesso</h2><p>${h(e.message)}</p></div>`; return; } render(); }
@@ -371,8 +397,8 @@ function render(){
     : `<button class="btn s" data-act="sair" style="margin-top:6px;width:100%">Sair</button>`;
   const ambito = S.me.papel==="diretor" ? `${MODS[S.me.modalidade]||"Todas as modalidades"} · ${S.me.escaloes.length?S.me.escaloes.join(", "):"todos os escalões"}` : PAPEL[S.me.papel];
   root.innerHTML = `<div class="app"><nav class="side">
-    <div class="brand"><svg width="34" height="40" viewBox="0 0 34 40" aria-hidden="true"><path d="M17 1 32 7v13c0 9-7 16-15 19C9 36 2 29 2 20V7z" fill="#fff"/><path d="M17 5 28 9.5V20c0 7-5 12.5-11 15C11 32.5 6 27 6 20V9.5z" fill="#0f6b3a"/><path d="M15 12h4v5h5v4h-5v5h-4v-5h-5v-4h5z" fill="#fff"/></svg>
-    <div><b>FSC Fisio</b><small>Fayal Sport Club</small></div></div>
+    <div class="brand"><img class="crest" alt="Fayal Sport Club" src="${CREST}">
+    <div><b>FSC Fisio</b><small>Fayal Sport Club · Fisioterapia</small></div></div>
     ${navItems().map(([k,t,n])=>`<a href="#${k}" class="${view===k?"on":""}" data-nav="${k}">${t}${n?`<span class="badge">${n}</span>`:""}</a>`).join("")}
     <div class="me"><b>${h(S.me.nome)}</b><br><span style="opacity:.85">${h(ambito)}</span>${demoSel}</div></nav>
     <main>${store.demo?`<div class="demo">${DADOS_INICIAIS?"Versão local com a lista de espera de 30/11/2026. As alterações não ficam guardadas: servem para rever os dados antes de os carregar na plataforma.":"Modo demonstração — dados fictícios. As alterações não ficam guardadas."}</div>`:""}${(V[view]||V.painel)()}</main></div>`;
@@ -387,8 +413,8 @@ V.painel = () => {
   const pend = S.pedidos.filter(p=>p.estado==="pendente");
   const kp = `<div class="kpis"><div class="kpi"><b>${pend.length}</b><span>Pedidos pendentes</span></div><div class="kpi g"><b>${est.length}</b><span>Em tratamento</span></div>
     <div class="kpi r"><b>${n("indisponivel")}</b><span>Indisponíveis</span></div><div class="kpi a"><b>${n("condicionado")+n("por_avaliar")}</b><span>Condicionados / por avaliar</span></div></div>`;
-  const lista = est.length ? `<table class="stack"><thead><tr><th>Atleta</th><th>Equipa</th><th>Estado</th><th>Regresso previsto</th></tr></thead><tbody>${est.sort((a,b)=>a.disponibilidade.localeCompare(b.disponibilidade)).map(e=>{const a=A(e.atleta_id);
-    return `<tr class="${clin()?"click":""}" data-atleta="${h(a.id)}"><td>${h(a.nome)}</td><td>${h(tag(a))}</td><td>${chip(e.disponibilidade,DISP[e.disponibilidade])}</td><td>${fD(e.previsao_regresso)}</td></tr>`;}).join("")}</tbody></table>`
+  const lista = est.length ? `<table class="stack"><thead><tr><th>Atleta</th><th>Equipa</th><th>Estado</th><th>Seguro desportivo</th><th>Regresso previsto</th></tr></thead><tbody>${est.sort((a,b)=>a.disponibilidade.localeCompare(b.disponibilidade)).map(e=>{const a=A(e.atleta_id);
+    return `<tr class="${clin()?"click":""}" data-atleta="${h(a.id)}"><td><b>${h(a.nome)}</b></td><td>${h(tag(a))}</td><td>${estadoCell(a.id)}</td><td>${seguroCell(a.id,!clin())}</td><td>${fD(e.previsao_regresso)}</td></tr>`;}).join("")}</tbody></table>`
     : `<p class="empty">Nenhum atleta em tratamento.</p>`;
   const head = `<div class="top"><div><h1>${clin()?"Gabinete de fisioterapia":"Disponibilidade dos atletas"}</h1><p>${h(diaSem(hoje()))}, ${fD(hoje())}</p></div>
     <button class="btn p" data-act="novo-pedido">Novo pedido</button></div>`;
@@ -411,7 +437,7 @@ function cartaoPedidoCurto(p){ const a=A(p.atleta_id);
   <div class="row">${p.prioridade==="urgente"?chip("urgente","Urgente"):""}${clin()?`<button class="btn s p" data-act="aceitar" data-id="${h(p.id)}">Aceitar</button>`:chip("pendente","Pendente")}</div></div>`; }
 function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id || S.me.papel==="admin";
   return `<div class="ap ${h(m.estado)}"><time>${hora(m.inicio)}</time><div><a href="#atleta" data-atleta="${h(a?.id)}"><b>${h(a?.nome)}</b></a> <span class="mute small">${h(tag(a))}</span><br><span class="small mute">${h(nomeP(m.fisio_id))}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
-  <div class="row">${m.estado==="marcada"&&meu?`<button class="btn s" data-act="marc-feita" data-id="${h(m.id)}">Realizada</button><button class="btn s" data-act="marc-edit" data-id="${h(m.id)}">Editar</button>`:chip(m.estado==="realizada"?"apto":m.estado==="faltou"?"indisponivel":"recusado",MARC[m.estado])}</div></div>`; }
+  <div class="row">${m.estado==="marcada"&&meu?`<button class="btn s p" data-act="presenca" data-id="${h(m.id)}">Presença</button><button class="btn s" data-act="marc-edit" data-id="${h(m.id)}">Editar</button>`:chip(MARC_CLS[m.estado],MARC[m.estado])+(meu&&m.estado!=="marcada"?` <button class="btn s" data-act="marc-edit" data-id="${h(m.id)}" aria-label="Corrigir">Corrigir</button>`:"")}</div></div>`; }
 
 V.pedidos = () => {
   const tabs = [["pendente","Pendentes"],["aceite","Aceites"],["recusado","Recusados"],["todos","Todos"]];
@@ -460,10 +486,10 @@ V.atletas = () => {
   return `<div class="top"><div><h1>${clin()?"Atletas":"Os meus atletas"}</h1><p>${S.atletas.length} atletas</p></div><div class="row">${clin()?`<button class="btn" data-act="novo-atleta">Novo atleta</button>`:""}<button class="btn p" data-act="novo-pedido">Novo pedido</button></div></div>
   <div class="filters"><input type="search" placeholder="Pesquisar nome" value="${h(F.q)}" data-filter="q" aria-label="Pesquisar">
   ${clin()?`<select data-filter="mod" aria-label="Modalidade">${opts(MODS,F.mod,"Todas as modalidades")}</select>`:""}<select data-filter="esc" aria-label="Escalão">${opts(escs,F.esc,"Todos os escalões")}</select></div>
-  <div class="card"><table class="stack"><thead><tr><th>Atleta</th><th>Modalidade</th><th>Escalão</th><th>Estado</th>${clin()?"<th>Processos</th><th>Último atendimento</th>":"<th>Regresso previsto</th>"}</tr></thead><tbody>
+  <div class="card"><table class="stack"><thead><tr><th>Atleta</th><th>Modalidade</th><th>Escalão</th><th>Estado</th>${clin()?"<th>Processos</th><th>Último atendimento</th>":"<th>Seguro desportivo</th><th>Regresso previsto</th>"}</tr></thead><tbody>
   ${l.map(a=>{const st=estadoDe(a.id); const ses=clin()?S.sessoes.filter(s=>epsDe(a.id).some(e=>e.id===s.episodio_id)).map(s=>s.data).sort().pop():null;
-    return `<tr class="${clin()?"click":""}" data-atleta="${clin()?h(a.id):""}"><td><b>${h(a.nome)}</b></td><td>${h(modN(a.modalidade))}</td><td>${h(a.escalao)}${porAtualizar(a)?" "+chip("upd","Por atualizar"):""}</td><td>${st?chip(st,DISP[st]):S.pedidos.some(p=>p.atleta_id===a.id&&p.estado==="pendente")?chip("pendente","Aguarda avaliação"):`<span class="mute small">Sem tratamento</span>`}</td>
-    ${clin()?`<td class="num">${epsDe(a.id).length||""}</td><td>${fD(ses)}</td>`:`<td>${fD(S.estado.find(e=>e.atleta_id===a.id)?.previsao_regresso)}</td>`}</tr>`;}).join("")||`<tr><td colspan="6" class="empty">Nenhum atleta encontrado.</td></tr>`}</tbody></table></div>`;
+    return `<tr class="${clin()?"click":""}" data-atleta="${clin()?h(a.id):""}"><td><b>${h(a.nome)}</b></td><td>${h(modN(a.modalidade))}</td><td>${h(a.escalao)}${porAtualizar(a)?" "+chip("upd","Por atualizar"):""}</td><td>${st?estadoCell(a.id):S.pedidos.some(p=>p.atleta_id===a.id&&p.estado==="pendente")?chip("pendente","Aguarda avaliação"):`<span class="mute small">Sem tratamento</span>`}</td>
+    ${clin()?`<td class="num">${epsDe(a.id).length||""}</td><td>${fD(ses)}</td>`:`<td>${seguroCell(a.id,true)}</td><td>${fD(S.estado.find(e=>e.atleta_id===a.id)?.previsao_regresso)}</td>`}</tr>`;}).join("")||`<tr><td colspan="6" class="empty">Nenhum atleta encontrado.</td></tr>`}</tbody></table></div>`;
 };
 
 V.atleta = () => {
@@ -473,24 +499,28 @@ V.atleta = () => {
   const ficha = [["Membro dominante",f.membro_dominante],["Posição",f.posicao],["Altura / peso",f.altura_cm?`${f.altura_cm} cm / ${f.peso_kg??"—"} kg`:""],["Exame médico-desportivo",f.exame_medico_data?fD(f.exame_medico_data):""],
     ["Lesões anteriores",f.antecedentes],["Cirurgias",f.cirurgias],["Condições de saúde",f.doencas],["Medicação",f.medicacao],["Alergias",f.alergias],["Notas",f.notas]].filter(x=>x[1]);
   return `<div class="top"><div><a href="#atletas" data-nav="atletas" class="small">← Atletas</a><h1>${h(a.nome)}</h1>
-  <p>${h(modN(a.modalidade))} · ${h(a.escalao)}${a.data_nascimento?` · ${idade(a.data_nascimento)} anos`:""}${a.contacto_ee?` · Contacto: ${h(a.contacto_ee)}`:""} ${st?chip(st,DISP[st]):""}</p></div>
+  <p>${h(modN(a.modalidade))} · ${h(a.escalao)}${a.data_nascimento?` · ${idade(a.data_nascimento)} anos`:""}${a.contacto_ee?` · Contacto: ${h(a.contacto_ee)}`:""}</p>${st?`<div style="margin-top:6px">${estadoCell(a.id)}</div>`:""}</div>
   <div class="row"><button class="btn" data-act="nova-marc" data-atleta-id="${h(a.id)}">Marcar sessão</button><button class="btn" data-act="abrir-ep" data-id="${h(a.id)}">Abrir processo</button><button class="btn" data-act="editar-atleta" data-id="${h(a.id)}">Dados</button></div></div>
   ${porAtualizar(a)?`<p class="warn">Dados do atleta por atualizar: confirme modalidade e escalão em «Dados».</p>`:""}${!a.consentimento_data?`<p class="warn">Falta registar o consentimento do atleta/encarregado de educação para o tratamento de dados de saúde.</p>`:""}
   <div class="grid g2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div>
   <div class="card"><h3>Processos clínicos <span class="small mute">${eps.length} no total · ${eps.filter(e=>e.recidiva).length} recidiva(s)</span></h3>${eps.length?eps.map(cartaoEp).join(""):`<p class="empty">Sem processos registados.</p>`}</div>
   </div><div><div class="card"><h3>Ficha clínica <button class="btn s" data-act="ficha" data-id="${h(a.id)}">Editar</button></h3>
   ${ficha.length?ficha.map(([k,v])=>`<p class="small" style="margin:6px 0"><span class="mute">${h(k)}</span><br>${h(v)}</p>`).join(""):`<p class="empty small">Ficha por preencher (anamnese, antecedentes, alergias…).</p>`}</div>
+  ${(()=>{const s_=assiduidade(S.marcacoes.filter(m=>m.atleta_id===a.id)); return `<div class="card"><h3>Assiduidade</h3>${s_.total?`<p style="margin:0"><b style="font:700 30px 'Barlow Semi Condensed',Barlow,sans-serif">${s_.pct}%</b> <span class="small mute">de presença em ${s_.total} marcação(ões)</span></p>
+    <p class="small" style="margin:6px 0 0">${chip("apto",s_.comp+" compareceu")} ${chip("condicionado",s_.atA+" atrasado, atendido")} ${chip("indisponivel",s_.atN+" atrasado, não atendido")} ${chip("indisponivel",s_.falt+" faltou")}</p>`:`<p class="empty small">Sem marcações passadas.</p>`}</div>`;})()}
   <div class="card"><h3>Próximas marcações</h3>${S.marcacoes.filter(m=>m.atleta_id===a.id&&m.estado==="marcada").sort((x,y)=>x.inicio.localeCompare(y.inicio)).map(m=>`<p class="small">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} ${hora(m.inicio)} · ${h(nomeP(m.fisio_id))}</p>`).join("")||`<p class="empty small">Nenhuma.</p>`}</div></div></div>`;
 };
 function cartaoEp(e){
   const ses = sesDe(e.id); const d = diasAus(e);
   return `<div class="ep ${e.estado}"><header><div><b>${h(e.regiao)}${e.lado&&e.lado!=="na"?" "+h(LADO[e.lado].toLowerCase()):""}</b> — ${h(e.diagnostico||"sem diagnóstico")}${e.recidiva?" "+chip("pendente","Recidiva"):""}<br>
   <span class="small mute">${h(e.tecido||"")}${e.mecanismo?" · "+h(MEC[e.mecanismo]):""}${e.contexto?" · "+h(CTX[e.contexto]):""} · lesão ${fD(e.data_lesao)} · aberto ${fD(e.aberto_em)}</span></div>
-  <div class="row">${e.estado==="ativo"?chip(e.disponibilidade,DISP[e.disponibilidade]):chip("recusado","Alta "+fD(e.alta_em))}</div></header>
+  <div class="row" style="gap:4px">${e.estado==="ativo"?chip("f-"+e.fase,FASE[e.fase])+chip(e.disponibilidade,DISP[e.disponibilidade]):chip("recusado","Alta "+fD(e.alta_em))}${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?chip("seg","Seguro: "+SEG[e.seguro_estado]):""}</div></header>
+  ${e.tratamento_tipos?.length||e.tratamento_descricao?`<p class="small"><span class="mute">Tratamento:</span> ${h((e.tratamento_tipos||[]).join(", "))}${e.tratamento_descricao?` — ${h(e.tratamento_descricao)}`:""}</p>`:""}
+  ${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?`<p class="small"><span class="mute">Seguro desportivo:</span> ${h(SEG[e.seguro_estado])}${e.seguro_data?` em ${fD(e.seguro_data)}`:""}${e.seguro_seguradora?` · ${h(e.seguro_seguradora)}`:""}${e.seguro_processo?` · processo ${h(e.seguro_processo)}`:""}</p>`:""}
   <p class="small">${e.estado==="ativo"?`${d} dias desde a lesão · regresso previsto ${fD(e.previsao_regresso)}`:`${d} dias de ausência · gravidade ${gravidade(d)}`} · ${ses.length} sessão(ões)${ses.length?` · dor: ${ses.slice().reverse().map(s=>s.dor??"–").join(" → ")}`:""}</p>
-  ${e.estado==="ativo"?`<div class="row"><button class="btn s p" data-act="sessao" data-id="${h(e.id)}">Registar sessão</button><button class="btn s" data-act="editar-ep" data-id="${h(e.id)}">Editar processo</button><button class="btn s" data-act="alta" data-id="${h(e.id)}">Dar alta</button></div>`
+  ${e.estado==="ativo"?`<div class="row"><button class="btn s p" data-act="sessao" data-id="${h(e.id)}">Registar sessão</button><button class="btn s" data-act="editar-ep" data-id="${h(e.id)}">Estado e tratamento</button><button class="btn s" data-act="seguro" data-id="${h(e.id)}">Seguro desportivo</button><button class="btn s" data-act="alta" data-id="${h(e.id)}">Dar alta</button></div>`
    :`<p class="small"><span class="mute">Critérios de alta:</span> ${h(e.alta_criterios.join("; ")||"—")}${e.alta_notas?`<br><span class="mute">Notas:</span> ${h(e.alta_notas)}`:""}</p>`}
-  ${ses.length?`<details ${e.estado==="ativo"?"open":""}><summary class="small" style="cursor:pointer;margin-top:8px">Histórico de sessões</summary><div class="tl">${ses.map(s=>`<div><b class="small">${fD(s.data)}</b> <span class="small mute">· ${h(nomeP(s.fisio_id))} · dor ${h(s.dor??"—")}/10</span> ${s.disponibilidade?chip(s.disponibilidade,DISP[s.disponibilidade]):""}
+  ${ses.length?`<details ${e.estado==="ativo"?"open":""}><summary class="small" style="cursor:pointer;margin-top:8px">Histórico de sessões</summary><div class="tl">${ses.map(s=>`<div><b class="small">${fD(s.data)}</b> <span class="small mute">· ${h(nomeP(s.fisio_id))} · dor ${h(s.dor??"—")}/10${s.presenca==="atrasado_atendido"?" · chegou atrasado":""}</span> ${s.disponibilidade?chip(s.disponibilidade,DISP[s.disponibilidade]):""}
     <div class="soap">${[["S",s.subjetivo],["O",s.objetivo],["A",s.avaliacao],["P",s.plano]].filter(x=>x[1]).map(([k,v])=>`<b>${k}</b><span>${h(v)}</span>`).join("")}</div>
     ${s.tecnicas?.length?`<div class="small mute">Técnicas: ${h(s.tecnicas.join(", "))}</div>`:""}${s.plano_casa?`<div class="small mute">Plano para casa: ${h(s.plano_casa)}</div>`:""}</div>`).join("")}</div></details>`:""}</div>`;
 }
@@ -530,6 +560,9 @@ V.relatorios = () => {
   <div class="kpi r"><b>${perdidos}</b><span>Dias de ausência (total)</span></div><div class="kpi a"><b>${eps.length?Math.round(eps.filter(e=>e.recidiva).length/eps.length*100):0}%</b><span>Recidivas</span></div></div>
   <div class="grid g2"><div class="card"><h3>Por região corporal</h3>${grupo(e=>e.regiao)}</div><div class="card"><h3>Por modalidade</h3>${grupo(e=>A(e.atleta_id)?.modalidade,MODS)}</div>
   <div class="card"><h3>Por mecanismo</h3>${grupo(e=>e.mecanismo,MEC)}</div><div class="card"><h3>Treino vs jogo</h3>${grupo(e=>e.contexto,CTX)}</div>
+  <div class="card"><h3>Assiduidade às sessões</h3>${(()=>{const s_=assiduidade(S.marcacoes.filter(m=>diaDe(m.inicio)>=inicio)); const mx=Math.max(1,s_.comp,s_.atA,s_.atN,s_.falt);
+    return s_.total?[["Compareceu",s_.comp],["Atrasado — atendido",s_.atA],["Atrasado — não atendido",s_.atN],["Faltou",s_.falt]].map(([k,v])=>`<div class="bar"><span>${k}</span><i style="width:${v/mx*100}%"></i><b class="num">${v}</b></div>`).join("")+`<p class="small mute">Taxa de presença: ${s_.pct}%</p>`:`<p class="empty">Sem dados.</p>`;})()}</div>
+  <div class="card"><h3>Seguro desportivo</h3>${grupo(e=>e.seguro_estado&&e.seguro_estado!=="nao_ativado"?e.seguro_estado:null,SEG)}</div>
   <div class="card"><h3>Gravidade (processos com alta)</h3>${grupo(e=>e.estado==="alta"?gravidade(diasAus(e)):null)}</div><div class="card"><h3>Por escalão</h3>${grupo(e=>tag(A(e.atleta_id)))}</div></div>`;
 };
 
@@ -608,7 +641,10 @@ function formPedido(p={}){
 }
 function camposEp(e={}, p={}){
   const reg = e.regiao || REGIOES.find(r=>p.localizacao&&p.localizacao.toLowerCase().includes(r.split("/")[0].toLowerCase())) || "";
-  return `<div class="f2"><div><label>Região corporal</label><select name="regiao" required>${opts(REGIOES,reg,"Escolha")}</select></div><div><label>Lado</label><select name="lado">${opts(LADO,e.lado||"","—")}</select></div></div>
+  return `<label>Estado do processo</label>${radios("fase",{avaliacao:FASE.avaliacao,tratamento:FASE.tratamento,encaminhado:FASE.encaminhado},e.fase||"avaliacao")}
+  <label>Tratamento</label>${checks("tratamento_tipos",TRAT,e.tratamento_tipos||[])}
+  <input name="tratamento_descricao" value="${h(e.tratamento_descricao||"")}" placeholder="Descrição do tratamento (ex.: fisioterapia 2x/semana + reforço)" style="margin-top:6px">
+  <div class="f2"><div><label>Região corporal</label><select name="regiao" required>${opts(REGIOES,reg,"Escolha")}</select></div><div><label>Lado</label><select name="lado">${opts(LADO,e.lado||"","—")}</select></div></div>
   <div class="f2"><div><label>Tecido/estrutura</label><select name="tecido">${opts(TECIDOS,e.tecido||"","—")}</select></div><div><label>Data da lesão</label><input type="date" name="data_lesao" value="${h(e.data_lesao||p.data_inicio||"")}"></div></div>
   <label>Diagnóstico / hipótese clínica</label><input name="diagnostico" value="${h(e.diagnostico||"")}">
   <label>Mecanismo</label>${radios("mecanismo",MEC,e.mecanismo)}
@@ -617,10 +653,10 @@ function camposEp(e={}, p={}){
   <div class="f2"><div><label>Disponibilidade</label><select name="disponibilidade">${opts(DISP,e.disponibilidade||"indisponivel")}</select></div><div><label>Regresso previsto</label><input type="date" name="previsao_regresso" value="${h(e.previsao_regresso||"")}"></div></div>`;
 }
 const epDados = o => ({regiao:o.regiao,lado:nul(o.lado),tecido:nul(o.tecido),data_lesao:nul(o.data_lesao),diagnostico:o.diagnostico,mecanismo:nul(o.mecanismo),inicio:nul(o.inicio),contexto:nul(o.contexto),
-  recidiva:!!o.recidiva,disponibilidade:o.disponibilidade,previsao_regresso:nul(o.previsao_regresso)});
-function formSessao(ep){
+  recidiva:!!o.recidiva,disponibilidade:o.disponibilidade,previsao_regresso:nul(o.previsao_regresso),fase:o.fase||"avaliacao",tratamento_tipos:arr(o.tratamento_tipos),tratamento_descricao:o.tratamento_descricao||null});
+function formSessao(ep, presenca="compareceu"){
   const a = A(ep.atleta_id);
-  modal(`Sessão — ${a.nome}`, `<div class="f2"><div><label>Data</label><input type="date" name="data" value="${hoje()}" max="${hoje()}"></div><div><label>Próxima sessão</label><input type="date" name="proxima_sessao"></div></div>
+  modal(`Sessão — ${a.nome}`, `<label>Presença</label>${radios("presenca",PRES,presenca)}<div class="f2"><div><label>Data</label><input type="date" name="data" value="${hoje()}" max="${hoje()}"></div><div><label>Próxima sessão</label><input type="date" name="proxima_sessao"></div></div>
   <label>Dor (0 a 10)</label>${escala("dor","")}
   <label>S — Subjetivo (o que o atleta refere)</label><textarea name="subjetivo"></textarea>
   <label>O — Objetivo (observação, testes, amplitude, força)</label><textarea name="objetivo"></textarea>
@@ -629,7 +665,7 @@ function formSessao(ep){
   <label>Técnicas aplicadas</label>${checks("tecnicas",TECNICAS)}
   <label>Plano para casa</label><textarea name="plano_casa"></textarea>
   <label>Disponibilidade após a sessão</label>${radios("disponibilidade",DISP,ep.disponibilidade)}`,
-  async () => { const o=fd(); await run(()=>store.criarSessao({episodio_id:ep.id,data:o.data||hoje(),dor:o.dor===undefined?null:+o.dor,subjetivo:o.subjetivo,objetivo:o.objetivo,avaliacao:o.avaliacao,plano:o.plano,
+  async () => { const o=fd(); await run(()=>store.criarSessao({episodio_id:ep.id,presenca:o.presenca||"compareceu",data:o.data||hoje(),dor:o.dor===undefined?null:+o.dor,subjetivo:o.subjetivo,objetivo:o.objetivo,avaliacao:o.avaliacao,plano:o.plano,
     tecnicas:arr(o.tecnicas),plano_casa:o.plano_casa,disponibilidade:nul(o.disponibilidade),proxima_sessao:nul(o.proxima_sessao)}),"Sessão registada."); });
 }
 function formMarc(m={}, atletaId){
@@ -698,8 +734,17 @@ document.addEventListener("click", async ev => {
     async()=>{const o=fd(); if(!o.nome||!o.escalao) return toast("Indique nome e escalão."); await run(()=>store.guardarAtleta({...(a.id?{id:a.id}:{}),nome:o.nome,modalidade:nul(o.modalidade),escalao:o.escalao,data_nascimento:nul(o.data_nascimento),genero:nul(o.genero),contacto_ee:o.contacto_ee,consentimento_data:nul(o.consentimento_data)}),"Atleta guardado.");}); }
   if (act==="nova-marc") return formMarc({}, b.dataset.atletaId);
   if (act==="marc-edit") return formMarc(S.marcacoes.find(m=>m.id===id));
-  if (act==="marc-feita"){ const m=S.marcacoes.find(x=>x.id===id); await run(()=>store.guardarMarcacao({id,estado:"realizada"}),"Marcada como realizada.");
-    const ep = S.episodios.find(e=>e.id===m.episodio_id&&e.estado==="ativo") || S.episodios.find(e=>e.atleta_id===m.atleta_id&&e.estado==="ativo"); if(ep) formSessao(ep); return; }
+  if (act==="presenca"){ const m=S.marcacoes.find(x=>x.id===id); const a=A(m.atleta_id);
+    return modal(`Presença — ${a.nome}`, `<p class="small mute">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)} · ${h(nomeP(m.fisio_id))}</p>${radios("estado",{compareceu:MARC.compareceu,atrasado_atendido:MARC.atrasado_atendido,atrasado_nao_atendido:MARC.atrasado_nao_atendido,faltou:MARC.faltou,cancelada:MARC.cancelada},"compareceu")}
+    <p class="small mute">Se foi atendido, abre a seguir o registo da sessão.</p>`, async()=>{ const o=fd(); const est=o.estado||"compareceu";
+      await run(()=>store.guardarMarcacao({id,estado:est}),`Presença registada: ${MARC[est]}.`);
+      if (["compareceu","atrasado_atendido"].includes(est)){ const ep = S.episodios.find(e=>e.id===m.episodio_id&&e.estado==="ativo") || S.episodios.find(e=>e.atleta_id===m.atleta_id&&e.estado==="ativo"); if(ep) formSessao(ep, est); } },"Registar"); }
+  if (act==="seguro"){ const e = S.episodios.find(x=>x.id===id) || S.estado.find(x=>x.episodio_id===id); const a=A(e.atleta_id);
+    return modal(`Seguro desportivo — ${a.nome}`, `<label>Estado da participação</label>${radios("seguro_estado",SEG,e.seguro_estado||"nao_ativado")}
+    <div class="f2"><div><label>Data da participação</label><input type="date" name="seguro_data" value="${h(e.seguro_data||"")}"></div><div><label>N.º de processo/sinistro</label><input name="seguro_processo" value="${h(e.seguro_processo||"")}"></div></div>
+    <label>Seguradora</label><input name="seguro_seguradora" value="${h(e.seguro_seguradora||"")}">
+    ${clin()?`<label>Notas</label><textarea name="seguro_notas">${h(e.seguro_notas||"")}</textarea>`:""}`,
+    async()=>{ const o=fd(); await run(()=>store.atualizarSeguro(id,{seguro_estado:o.seguro_estado,seguro_data:nul(o.seguro_data),seguro_seguradora:o.seguro_seguradora||null,seguro_processo:o.seguro_processo||null,seguro_notas:clin()?(o.seguro_notas||null):(e.seguro_notas??null)}),"Seguro atualizado."); }); }
   if (act==="whatsapp"){ const t=textoWhats(); return modal("Lista para WhatsApp", `<pre class="wa" id="watxt">${h(t)}</pre><button type="button" class="btn p" data-act="copiar">Copiar texto</button>`, null); }
   if (act==="copiar"){ const t=document.getElementById("watxt").textContent; try { await navigator.clipboard.writeText(t); toast("Copiado. Cole no WhatsApp."); } catch { const r=document.createRange(); r.selectNodeContents(document.getElementById("watxt")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Texto selecionado: use Copiar."); } return; }
   if (act==="novo-mat"||act==="editar-mat"){ const m=act==="editar-mat"?S.materiais.find(x=>x.id===id):{}; return modal(m.id?"Editar material":"Novo material", `<label>Nome</label><input name="nome" required value="${h(m.nome||"")}">
@@ -741,7 +786,7 @@ async function iniciar(){
   store = SupaStore(sb);
   const { data } = await sb.auth.getSession();
   if (data.session) return refresh();
-  root.innerHTML = `<form class="login" id="login"><h1>FSC Fisio</h1><p class="mute">Fayal Sport Club · Gabinete de fisioterapia</p><label>Utilizador</label><input name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"><label>Palavra-passe</label><input type="password" name="pw" required autocomplete="current-password"><button class="btn p" style="width:100%;margin-top:16px">Entrar</button><p id="lerr" class="small" style="color:var(--red)"></p></form>`;
+  root.innerHTML = `<form class="login" id="login"><img src="${CREST}" alt="Fayal Sport Club" style="width:84px;display:block;margin:0 auto 12px"><h1 style="text-align:center">FSC Fisio</h1><p class="mute">Fayal Sport Club · Gabinete de fisioterapia</p><label>Utilizador</label><input name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"><label>Palavra-passe</label><input type="password" name="pw" required autocomplete="current-password"><button class="btn p" style="width:100%;margin-top:16px">Entrar</button><p id="lerr" class="small" style="color:var(--red)"></p></form>`;
   document.getElementById("login").addEventListener("submit", async ev => { ev.preventDefault(); const f=new FormData(ev.target);
     const u=String(f.get("email")).trim().toLowerCase(); const { error } = await sb.auth.signInWithPassword({ email:u.includes("@")?u:`${u}@${DOMINIO_LOGIN}`, password:f.get("pw") });
     if (error) document.getElementById("lerr").textContent = "Utilizador ou palavra-passe incorretos."; else refresh(); });

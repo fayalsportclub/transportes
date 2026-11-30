@@ -117,6 +117,16 @@ create table episodios (
   inicio            text check (inicio in ('subito','gradual')),
   contexto          text check (contexto in ('treino','jogo','fora_clube','desconhecido')),
   recidiva          boolean not null default false,
+  fase              text not null default 'avaliacao'
+                    check (fase in ('avaliacao','tratamento','encaminhado','alta')),
+  tratamento_tipos  text[] not null default '{}',   -- ex.: fisioterapia, reforço em ginásio, repouso, imobilização
+  tratamento_descricao text,
+  seguro_estado     text not null default 'nao_ativado'
+                    check (seguro_estado in ('nao_ativado','a_participar','participado','aceite','recusado','encerrado')),
+  seguro_data       date,                    -- data da participação à seguradora
+  seguro_seguradora text,
+  seguro_processo   text,                    -- n.º de processo/sinistro
+  seguro_notas      text,
   disponibilidade   disponibilidade not null default 'indisponivel',
   previsao_regresso date,
   estado            text not null default 'ativo' check (estado in ('ativo','alta')),
@@ -136,6 +146,7 @@ create table sessoes (
   episodio_id      uuid not null references episodios(id) on delete cascade,
   data             date not null default current_date,
   fisio_id         uuid references perfis(id) default auth.uid(),
+  presenca         text not null default 'compareceu' check (presenca in ('compareceu','atrasado_atendido')),
   dor              smallint check (dor between 0 and 10),
   subjetivo        text,     -- S: o que o atleta refere
   objetivo         text,     -- O: avaliação/testes
@@ -177,7 +188,8 @@ create table marcacoes (
   inicio        timestamptz not null,
   duracao_min   smallint not null default 45 check (duracao_min between 10 and 240),
   local         text,
-  estado        text not null default 'marcada' check (estado in ('marcada','realizada','faltou','cancelada')),
+  estado        text not null default 'marcada'
+                check (estado in ('marcada','compareceu','atrasado_atendido','atrasado_nao_atendido','faltou','cancelada')),
   notas         text,
   criado_em     timestamptz not null default now()
 );
@@ -324,7 +336,8 @@ declare v_ep uuid;
 begin
   if not e_clinico() then raise exception 'Sem permissão'; end if;
   insert into episodios (atleta_id, pedido_id, data_lesao, regiao, lado, tecido, diagnostico,
-                         mecanismo, inicio, contexto, recidiva, disponibilidade, previsao_regresso)
+                         mecanismo, inicio, contexto, recidiva, disponibilidade, previsao_regresso,
+                         fase, tratamento_tipos, tratamento_descricao)
   values (p_atleta, p_pedido,
           nullif(p_dados->>'data_lesao','')::date,
           p_dados->>'regiao',
@@ -336,7 +349,10 @@ begin
           nullif(p_dados->>'contexto',''),
           coalesce((p_dados->>'recidiva')::boolean, false),
           coalesce(nullif(p_dados->>'disponibilidade','')::disponibilidade, 'indisponivel'),
-          nullif(p_dados->>'previsao_regresso','')::date)
+          nullif(p_dados->>'previsao_regresso','')::date,
+          coalesce(nullif(p_dados->>'fase',''), 'avaliacao'),
+          coalesce(array(select jsonb_array_elements_text(p_dados->'tratamento_tipos')), '{}'),
+          nullif(p_dados->>'tratamento_descricao',''))
   returning id into v_ep;
   return v_ep;
 end $$;
@@ -357,7 +373,7 @@ create or replace function dar_alta(p_episodio uuid, p_data date, p_criterios te
 returns void language plpgsql security definer set search_path = fisio, public as $$
 begin
   if not e_clinico() then raise exception 'Sem permissão'; end if;
-  update episodios set estado = 'alta', disponibilidade = 'apto', alta_em = coalesce(p_data, current_date),
+  update episodios set estado = 'alta', fase = 'alta', disponibilidade = 'apto', alta_em = coalesce(p_data, current_date),
          alta_por = auth.uid(), alta_criterios = coalesce(p_criterios,'{}'), alta_notas = p_notas
    where id = p_episodio and estado = 'ativo';
   if not found then raise exception 'Processo inexistente ou já com alta'; end if;
@@ -385,13 +401,30 @@ begin
     from encomenda_itens i where i.encomenda_id = p_encomenda and i.material_id = m.id;
 end $$;
 
+-- Seguro desportivo: atualizável pelos clínicos e pelos diretores/secretaria que veem o atleta
+create or replace function atualizar_seguro(p_episodio uuid, p_estado text, p_data date,
+                                            p_seguradora text, p_processo text, p_notas text)
+returns void language plpgsql security definer set search_path = fisio, public as $$
+declare v_mod modalidade; v_esc text;
+begin
+  select a.modalidade, a.escalao into v_mod, v_esc
+    from episodios e join atletas a on a.id = e.atleta_id where e.id = p_episodio;
+  if not found then raise exception 'Processo inexistente'; end if;
+  if not (e_clinico() or diretor_ve(v_mod, v_esc)) then raise exception 'Sem permissão'; end if;
+  update episodios set seguro_estado = p_estado, seguro_data = p_data, seguro_seguradora = p_seguradora,
+         seguro_processo = p_processo, seguro_notas = p_notas
+   where id = p_episodio;
+end $$;
+
 -- Disponibilidade dos atletas SEM dados clínicos (para diretores e para a FSC Digital)
 create or replace function estado_atletas()
 returns table (atleta_id uuid, fsc_digital_id text, nome text, modalidade modalidade, escalao text,
-               disponibilidade disponibilidade, previsao_regresso date, em_tratamento_desde date)
+               disponibilidade disponibilidade, previsao_regresso date, em_tratamento_desde date,
+               episodio_id uuid, fase text, seguro_estado text, seguro_data date, seguro_seguradora text, seguro_processo text)
 language sql stable security definer set search_path = fisio, public as $$
   select a.id, a.fsc_digital_id, a.nome, a.modalidade, a.escalao,
-         e.disponibilidade, e.previsao_regresso, e.aberto_em
+         e.disponibilidade, e.previsao_regresso, e.aberto_em,
+         e.id, e.fase, e.seguro_estado, e.seguro_data, e.seguro_seguradora, e.seguro_processo
     from atletas a
     join lateral (
       select * from episodios x where x.atleta_id = a.id and x.estado = 'ativo'
@@ -490,7 +523,6 @@ grant usage on schema fisio to authenticated, service_role;
 grant select, insert, update, delete on all tables in schema fisio to authenticated;
 grant all on all tables in schema fisio to service_role;
 grant usage, select on all sequences in schema fisio to authenticated, service_role;
-grant execute on all functions in schema fisio to authenticated, service_role;
 revoke all on schema fisio from anon;
 revoke execute on all functions in schema fisio from anon, public;
 grant execute on all functions in schema fisio to authenticated, service_role;
