@@ -495,14 +495,14 @@ V.pedidos = () => {
 };
 function cartaoPedido(p,FE){ const a=A(p.atleta_id);
   const linha = (k,v) => v===undefined||v===null||v==="" ? "" : `<div><span class="mute small">${k}</span><br>${h(v)}</div>`;
-  return `<div class="card"><h3><span>${nomeAt(a)} <span class="mute small">${h(tag(a))}</span></span><span class="row">${p.estado==="pendente"&&FE?posChip(FE,p):""}${p.prioridade==="urgente"?chip("urgente","Urgente"):""}${chip(p.estado,PED_EST[p.estado])}</span></h3>
+  return `<div class="card"><h3><span>${nomeAt(a)} <span class="mute small">${h(tag(a))}</span></span><span class="row">${p.estado==="pendente"&&FE?posChip(FE,p):""}${p.estado==="pendente"&&(p.dor==null||!p.capacidade||!p.evolucao)?chip("upd","Dados por completar"):""}${p.prioridade==="urgente"?chip("urgente","Urgente"):""}${chip(p.estado,PED_EST[p.estado])}</span></h3>
   <div class="grid g3 small">${linha("Localização da queixa",p.localizacao)}${linha("Data de início",fD(p.data_inicio))}${linha("Contexto",CTX[p.contexto])}
   ${linha("Dor (0–10)",p.dor)}${linha("Edema/inchaço",p.edema==null?"":p.edema?"Sim":"Não")}${linha("Limitação do movimento",p.limitacao)}
   ${linha("Capacidade funcional",CAP[p.capacidade])}${linha("Evolução",EVO[p.evolucao])}${linha("Avaliação/tratamento anterior",p.avaliado_antes?("Sim — "+(p.tratamento_previo||"")):p.avaliado_antes===false?"Não":"")}</div>
   ${p.como_surgiu?`<p class="small"><span class="mute">Como surgiu:</span> ${h(p.como_surgiu)}</p>`:""}${p.observacoes?`<p class="small"><span class="mute">Observações:</span> ${h(p.observacoes)}</p>`:""}
   <p class="small mute">Pedido por ${h(nomeP(p.criado_por))} em ${fD(p.criado_em.slice(0,10))}${p.respondido_em?` · respondido por ${h(nomeP(p.respondido_por))} em ${fD(p.respondido_em.slice(0,10))}`:""}</p>
   ${p.resposta?`<p class="warn">${h(p.resposta)}</p>`:""}
-  ${p.estado==="pendente"&&clin()?`<div class="row"><button class="btn p" data-act="aceitar" data-id="${h(p.id)}">Aceitar e abrir processo</button><button class="btn" data-act="recusar" data-id="${h(p.id)}">Recusar / encaminhar</button><button class="btn" data-act="sem-nec" data-id="${h(p.id)}">Já não precisa</button></div>`:""}
+  ${p.estado==="pendente"&&clin()?`<div class="row"><button class="btn p" data-act="aceitar" data-id="${h(p.id)}">Aceitar e abrir processo</button><button class="btn" data-act="recusar" data-id="${h(p.id)}">Recusar / encaminhar</button><button class="btn" data-act="sem-nec" data-id="${h(p.id)}">Já não precisa</button><button class="btn" data-act="editar-pedido" data-id="${h(p.id)}">Completar dados</button></div>`:""}
   ${p.estado==="pendente"&&!clin()&&p.criado_por===S.me.id?`<button class="btn s" data-act="editar-pedido" data-id="${h(p.id)}">Editar pedido</button>`:""}
   ${p.episodio_id&&clin()?`<button class="btn s" data-atleta="${h(p.atleta_id)}">Ver processo clínico</button>`:""}</div>`; }
 
@@ -699,7 +699,7 @@ const nul = v => v===undefined||v==="" ? null : v;
 const atletasSel = (val) => `<select name="atleta_id" required>${opts(Object.fromEntries(S.atletas.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>[a.id,`${a.nome} — ${tag(a)}`])),val,"Escolha o atleta")}</select>`;
 
 function formPedido(p={}){
-  modal(p.id?"Editar pedido":"Pedido de fisioterapia – FSC", `
+  modal(p.id?`Completar pedido — ${A(p.atleta_id)?.nome||""}`:"Pedido de fisioterapia – FSC", `
   <label>Nome do atleta</label>${atletasSel(p.atleta_id)}
   <div class="f2"><div><label>Localização da queixa</label><input name="localizacao" required value="${h(p.localizacao||"")}" placeholder="ex.: tornozelo direito"></div>
   <div><label>Data de início</label><input type="date" name="data_inicio" value="${h(p.data_inicio||"")}" max="${hoje()}"></div></div>
