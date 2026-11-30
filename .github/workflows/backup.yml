@@ -33,8 +33,8 @@ jobs:
         run: |
           umask 077
           supabase link --project-ref "$REF" > /dev/null
-          supabase db dump --linked --data-only --schema public,auth -f /tmp/dados.sql > /dev/null
-          supabase db dump --linked --schema public -f /tmp/estrutura.sql > /dev/null
+          supabase db dump --linked --data-only --schema public,auth,fisio -f /tmp/dados.sql > /dev/null
+          supabase db dump --linked --schema public,fisio -f /tmp/estrutura.sql > /dev/null
           D=$(date -u +%Y-%m-%d)
           tar -C /tmp -czf /tmp/copia.tgz dados.sql estrutura.sql
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/copia.tgz -out "copia-transportes-$D.tgz.enc" -pass env:BACKUP_KEY

@@ -1,0 +1,80 @@
+// FSC Fisio — administração de contas (criar, mudar palavra-passe, suspender/reativar).
+// Só responde a quem tem sessão iniciada e perfil "admin" ativo no esquema fisio.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const DOM = "transportes.fayalsportclub.pt"; // domínio interno dos logins do clube (não recebe emails)
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const resp = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const PAPEIS = ["admin", "fisio", "diretor"];
+const MODS = ["futebol", "basquetebol", "voleibol"];
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    });
+    const fisio = adm.schema("fisio");
+    const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: u } = await adm.auth.getUser(jwt);
+    if (!u?.user) return resp({ erro: "Sessão inválida" }, 401);
+    const { data: eu } = await fisio.from("perfis").select("papel,ativo").eq("id", u.user.id).maybeSingle();
+    if (!eu || eu.papel !== "admin" || !eu.ativo) return resp({ erro: "Sem permissão" }, 403);
+
+    const b = await req.json();
+    const perfil = () => ({
+      nome: String(b.nome || "").trim(),
+      papel: PAPEIS.includes(b.papel) ? b.papel : "diretor",
+      modalidade: b.papel === "diretor" && MODS.includes(b.modalidade) ? b.modalidade : null,
+      escaloes: b.papel === "diretor" && Array.isArray(b.escaloes) ? b.escaloes.map(String) : [],
+    });
+
+    if (b.acao === "criar") {
+      const user = String(b.username || "").trim().toLowerCase();
+      if (!/^[a-z0-9._-]{3,40}$/.test(user)) return resp({ erro: "Utilizador inválido (só letras, números, ponto e hífen)" }, 400);
+      if (!b.password || String(b.password).length < 8) return resp({ erro: "Palavra-passe com menos de 8 caracteres" }, 400);
+      const p = perfil();
+      if (!p.nome) return resp({ erro: "Falta o nome" }, 400);
+      const { data: c, error } = await adm.auth.admin.createUser({
+        email: `${user}@${DOM}`, password: String(b.password), email_confirm: true,
+      });
+      if (error) {
+        return resp({ erro: /already|registered|exists/i.test(error.message) ? "Esse utilizador já existe" : error.message }, 400);
+      }
+      const { error: e2 } = await fisio.from("perfis").insert({ id: c.user.id, ...p });
+      if (e2) { await adm.auth.admin.deleteUser(c.user.id); return resp({ erro: e2.message }, 400); }
+      return resp({ id: c.user.id });
+    }
+
+    if (b.acao === "perfil") {
+      const p = perfil();
+      if (b.id === u.user.id && p.papel !== "admin") return resp({ erro: "Não pode retirar a si próprio o perfil de administrador" }, 400);
+      const { error } = await fisio.from("perfis").update(p).eq("id", b.id);
+      return error ? resp({ erro: error.message }, 400) : resp({ ok: true });
+    }
+
+    if (b.acao === "password") {
+      if (!b.password || String(b.password).length < 8) return resp({ erro: "Palavra-passe com menos de 8 caracteres" }, 400);
+      const { data: alvo } = await fisio.from("perfis").select("id").eq("id", b.id).maybeSingle();
+      if (!alvo) return resp({ erro: "Utilizador não pertence à fisioterapia" }, 404);
+      const { error } = await adm.auth.admin.updateUserById(b.id, { password: String(b.password) });
+      return error ? resp({ erro: error.message }, 400) : resp({ ok: true });
+    }
+
+    if (b.acao === "estado") {
+      if (b.id === u.user.id) return resp({ erro: "Não pode suspender a própria conta" }, 400);
+      // Só retira/repõe o acesso à fisioterapia (não mexe noutras aplicações do clube)
+      const { error } = await fisio.from("perfis").update({ ativo: b.ativo === true }).eq("id", b.id);
+      return error ? resp({ erro: error.message }, 400) : resp({ ok: true });
+    }
+
+    return resp({ erro: "Ação desconhecida" }, 400);
+  } catch (e) {
+    return resp({ erro: String((e as Error)?.message || e) }, 500);
+  }
+});

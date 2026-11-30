@@ -1,6 +1,7 @@
-# Transportes FSC
+# Plataformas FSC
 
-Plataforma de pedidos de transporte do Fayal Sport Club.
+- **Transportes** — pedidos de transporte do Fayal Sport Club (`site/`).
+- **Fisioterapia (FSC Fisio)** — gabinete de fisioterapia: pedidos, processos clínicos, agenda, material (`site/fisio/`, esquema `fisio` na base de dados, funções `fisio-admin` e `fsc-api`).
 
 - `site/` — aplicação (publicada no GitHub Pages)
 - `supabase/` — base de dados (migrações com regras de segurança) e função de administração

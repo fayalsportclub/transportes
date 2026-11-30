@@ -48,6 +48,21 @@ jobs:
       - name: Função de administração
         run: supabase functions deploy admin --project-ref "$REF" --no-verify-jwt --use-api
 
+      - name: Fisioterapia — funções
+        run: |
+          supabase functions deploy fisio-admin --project-ref "$REF" --no-verify-jwt --use-api
+          supabase functions deploy fsc-api --project-ref "$REF" --no-verify-jwt --use-api
+
+      - name: Fisioterapia — expor o esquema "fisio" na API
+        run: |
+          API="https://api.supabase.com/v1/projects/$REF/postgrest"
+          ATUAL=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$API" | jq -r '.db_schema // "public,graphql_public"')
+          echo "Esquemas atuais: $ATUAL"
+          case ",$ATUAL," in *,fisio,*) echo "Já exposto";; *)
+            curl -sf -X PATCH "$API" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+              -d "$(jq -n --arg s "$ATUAL,fisio" '{db_schema:$s}')" > /dev/null && echo "Exposto: $ATUAL,fisio";;
+          esac
+
       - name: Chaves e configuração de login
         run: |
           KEYS=$(curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true")

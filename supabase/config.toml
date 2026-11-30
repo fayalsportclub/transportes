@@ -2,3 +2,9 @@ project_id = "transportes-fsc"
 
 [functions.admin]
 verify_jwt = false
+
+[functions.fisio-admin]
+verify_jwt = false
+
+[functions.fsc-api]
+verify_jwt = false
