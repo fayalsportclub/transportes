@@ -379,7 +379,21 @@ const assiduidade = l => { const r = l.filter(m=>!["marcada","cancelada"].includ
   return {total:r.length, comp:n("compareceu"), atA:n("atrasado_atendido"), atN:n("atrasado_nao_atendido"), falt:n("faltou"), pct:r.length?Math.round((n("compareceu")+n("atrasado_atendido"))/r.length*100):null}; };
 
 function toast(t){ const d=document.createElement("div"); d.className="toast"; d.textContent=t; document.body.append(d); setTimeout(()=>d.remove(),2600); }
-async function refresh(){ try { S = await store.load(); } catch(e){ root.innerHTML = `<div class="login"><img src="${CREST}" alt="Fayal Sport Club" style="width:72px;display:block;margin:0 auto 12px"><h2>Sem acesso</h2><p>${h(e.message)}</p>${store.sair?`<button class="btn p" data-act="sair" style="width:100%">Sair e entrar com outra conta</button>`:""}</div>`; return; } render(); }
+function ecraPassword(){
+  root.innerHTML = `<form class="login" id="fpw"><img src="${CREST}" alt="Fayal Sport Club" style="width:72px;display:block;margin:0 auto 12px">
+  <h2 style="text-align:center">Escolha a sua palavra-passe</h2><p class="small mute" style="text-align:center">Por segurança, no primeiro acesso tem de definir uma palavra-passe só sua (mínimo 8 caracteres).</p>
+  <label>Nova palavra-passe</label><input type="password" name="p1" minlength="8" required autocomplete="new-password">
+  <label>Repetir palavra-passe</label><input type="password" name="p2" minlength="8" required autocomplete="new-password">
+  <button class="btn p" style="width:100%;margin-top:16px">Guardar e entrar</button><p id="perr" class="small" style="color:var(--red)"></p></form>`;
+  document.getElementById("fpw").addEventListener("submit", async ev => { ev.preventDefault(); const f=new FormData(ev.target); const p1=String(f.get("p1")), p2=String(f.get("p2")); const err=document.getElementById("perr");
+    if (p1.length<8) return err.textContent="A palavra-passe tem de ter pelo menos 8 caracteres.";
+    if (p1!==p2) return err.textContent="As palavras-passe não coincidem.";
+    const { error } = await store.sb.auth.updateUser({ password:p1 });
+    if (error) return err.textContent = /different|same/i.test(error.message) ? "Escolha uma palavra-passe diferente da inicial." : "Não foi possível guardar: "+error.message;
+    const r = await store.sb.rpc("password_alterada"); if (r.error) return err.textContent="Erro: "+r.error.message;
+    toast("Palavra-passe guardada."); refresh(); });
+}
+async function refresh(){ try { S = await store.load(); if (!store.demo && S.me.mudar_password && S.me.papel !== "admin") return ecraPassword(); } catch(e){ root.innerHTML = `<div class="login"><img src="${CREST}" alt="Fayal Sport Club" style="width:72px;display:block;margin:0 auto 12px"><h2>Sem acesso</h2><p>${h(e.message)}</p>${store.sair?`<button class="btn p" data-act="sair" style="width:100%">Sair e entrar com outra conta</button>`:""}</div>`; return; } render(); }
 async function run(fn, msg){ try { await fn(); fecharModal(); if(msg) toast(msg); await refresh(); } catch(e){ toast("Erro: "+e.message); } }
 
 // ====== NAVEGAÇÃO ======

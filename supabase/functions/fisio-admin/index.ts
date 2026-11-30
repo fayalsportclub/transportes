@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
       if (error) {
         return resp({ erro: /already|registered|exists/i.test(error.message) ? "Esse utilizador já existe" : error.message }, 400);
       }
-      const { error: e2 } = await fisio.from("perfis").insert({ id: c.user.id, ...p });
+      const { error: e2 } = await fisio.from("perfis").insert({ id: c.user.id, ...p, mudar_password: p.papel !== "admin" });
       if (e2) { await adm.auth.admin.deleteUser(c.user.id); return resp({ erro: e2.message }, 400); }
       return resp({ id: c.user.id });
     }
@@ -63,7 +63,9 @@ Deno.serve(async (req) => {
       const { data: alvo } = await fisio.from("perfis").select("id").eq("id", b.id).maybeSingle();
       if (!alvo) return resp({ erro: "Utilizador não pertence à fisioterapia" }, 404);
       const { error } = await adm.auth.admin.updateUserById(b.id, { password: String(b.password) });
-      return error ? resp({ erro: error.message }, 400) : resp({ ok: true });
+      if (error) return resp({ erro: error.message }, 400);
+      if (b.id !== u.user.id) await fisio.from("perfis").update({ mudar_password: true }).eq("id", b.id).neq("papel", "admin");
+      return resp({ ok: true });
     }
 
     if (b.acao === "estado") {
