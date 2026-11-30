@@ -42,13 +42,13 @@ jobs:
 
       - name: Base de dados (migrações)
         run: |
-          supabase link --project-ref "$REF"
           set +e
-          supabase db push --linked --include-all --yes 2>&1 | tee /tmp/push.log
-          RC=${PIPESTATUS[0]}
+          { supabase link --project-ref "$REF" && supabase db push --linked --include-all --yes; } > /tmp/push.log 2>&1
+          RC=$?
           set -e
+          cat /tmp/push.log
           if [ "$RC" != "0" ]; then
-            grep -iE "error|erro|failed|ERROR:|SQLSTATE|At statement" /tmp/push.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -n 20 /tmp/push.log | sed 's/[[:cntrl:]]\[[0-9;]*m//g' | grep -v '^\s*$' | while IFS= read -r l; do echo "::error::$l"; done
             exit "$RC"
           fi
 
