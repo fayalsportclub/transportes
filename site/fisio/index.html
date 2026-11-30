@@ -55,7 +55,7 @@ main{padding:24px clamp(14px,3vw,40px) 60px;max-width:1240px;width:100%}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{display:inline-block;border-radius:20px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
 .indisponivel{background:var(--redbg);color:var(--red)}.por_avaliar{background:light-dark(#e8eef8,#1b2433);color:light-dark(#2d5596,#9db8e6)}.upd{background:light-dark(#efe9fb,#2a2238);color:light-dark(#6a3fb3,#c7aef0)}.condicionado{background:var(--ambbg);color:var(--amb)}.apto{background:var(--grnbg);color:var(--grn)}
-.pendente{background:var(--ambbg);color:var(--amb)}.f-avaliacao{background:light-dark(#e8eef8,#1b2433);color:light-dark(#2d5596,#9db8e6)}.f-tratamento{background:var(--fsc2);color:var(--fsc)}.f-encaminhado{background:light-dark(#efe9fb,#2a2238);color:light-dark(#6a3fb3,#c7aef0)}.f-alta{background:#8881;color:var(--mute)}.seg{background:light-dark(#fff4d6,#3a2e0c);color:light-dark(#8a5a00,#f0c96a)}.aceite{background:var(--grnbg);color:var(--grn)}.recusado{background:#8881;color:var(--mute)}
+.pendente{background:var(--ambbg);color:var(--amb)}.f-avaliacao{background:light-dark(#e8eef8,#1b2433);color:light-dark(#2d5596,#9db8e6)}.f-tratamento{background:var(--fsc2);color:var(--fsc)}.f-encaminhado{background:light-dark(#efe9fb,#2a2238);color:light-dark(#6a3fb3,#c7aef0)}.f-alta{background:#8881;color:var(--mute)}.seg{background:light-dark(#fff4d6,#3a2e0c);color:light-dark(#8a5a00,#f0c96a)}.aceite{background:var(--grnbg);color:var(--grn)}.recusado{background:#8881;color:var(--mute)}.sem_necessidade{background:light-dark(#e8eef8,#1b2433);color:light-dark(#2d5596,#9db8e6)}.nome-at{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}.nome-at:hover{color:var(--fsc)}
 .urgente{background:var(--red);color:#fff}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:2px solid var(--line);padding:8px 6px}
@@ -140,6 +140,8 @@ const MEC = {contacto:"Traumática com contacto",sem_contacto:"Traumática sem c
 const LADO = {esquerdo:"Esquerdo",direito:"Direito",bilateral:"Bilateral",central:"Central",na:"N/A"};
 const CATMAT = {consumivel:"Consumível",ligaduras:"Ligaduras/tape",medicacao_topica:"Géis/cremes",equipamento:"Equipamento",exercicio:"Material de exercício",outro:"Outro"};
 const ENC = {rascunho:"Rascunho",submetida:"A aguardar aprovação",aprovada:"Aprovada",recusada:"Recusada",encomendada:"Encomendada",recebida:"Recebida"};
+const PED_EST = {pendente:"Pendente",aceite:"Aceite",recusado:"Recusado",sem_necessidade:"Já não precisa"};
+const ALTA_MOT = {recuperado:"Recuperado / apto",sem_necessidade:"Deixou de precisar",encaminhado_externo:"Encaminhado para fora do clube",abandonou:"Abandonou o tratamento"};
 const MARC = {marcada:"Marcada",compareceu:"Compareceu",atrasado_atendido:"Atrasado — atendido",atrasado_nao_atendido:"Atrasado — não atendido",faltou:"Faltou",cancelada:"Cancelada"};
 const MARC_CLS = {marcada:"pendente",compareceu:"apto",atrasado_atendido:"condicionado",atrasado_nao_atendido:"indisponivel",faltou:"indisponivel",cancelada:"recusado"};
 const PRES = {compareceu:"Compareceu",atrasado_atendido:"Chegou atrasado e foi atendido"};
@@ -278,12 +280,13 @@ function DemoStore(){
         episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:c?D.materiais:[],encomendas:c?D.encomendas:[],itens:c?D.itens:[]};
     },
     async criarPedido(p){ const a=D.atletas.find(x=>x.id===p.atleta_id); req(a&&ve(a)); D.pedidos.push({id:uid(),criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...p}); },
+    async fecharPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"sem_necessidade",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
     async recusarPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"recusado",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
     async aceitarPedido(id,ep,txt){ req(clin()); const p=D.pedidos.find(x=>x.id===id); const e=abrir(p.atleta_id,ep,id); Object.assign(p,{estado:"aceite",episodio_id:e,resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); return e; },
     async abrirEpisodio(a,ep){ req(clin()); return abrir(a,ep); },
     async atualizarEpisodio(id,patch){ req(clin()); Object.assign(D.episodios.find(e=>e.id===id),patch); },
     async criarSessao(s){ req(clin()); D.sessoes.push({id:uid(),fisio_id:meId,...s}); if(s.disponibilidade){const e=D.episodios.find(x=>x.id===s.episodio_id); if(e.estado==="ativo") e.disponibilidade=s.disponibilidade;} },
-    async darAlta(id,data,crit,notas){ req(clin()); Object.assign(D.episodios.find(e=>e.id===id),{estado:"alta",fase:"alta",disponibilidade:"apto",alta_em:data||hoje(),alta_por:meId,alta_criterios:crit,alta_notas:notas}); },
+    async darAlta(id,data,crit,notas,motivo="recuperado"){ req(clin()); Object.assign(D.episodios.find(e=>e.id===id),{estado:"alta",fase:"alta",alta_motivo:motivo,disponibilidade:["recuperado","sem_necessidade"].includes(motivo)?"apto":D.episodios.find(e=>e.id===id).disponibilidade,alta_em:data||hoje(),alta_por:meId,alta_criterios:crit,alta_notas:notas}); },
     async atualizarSeguro(id,o){ const e=D.episodios.find(x=>x.id===id); const a=D.atletas.find(x=>x.id===e.atleta_id); req(ve(a)); Object.assign(e,o); },
     async guardarFicha(f){ req(clin()); const i=D.fichas.findIndex(x=>x.atleta_id===f.atleta_id); i<0?D.fichas.push(f):D.fichas[i]=f; },
     async guardarAtleta(a){ req(clin()); if(a.id){Object.assign(D.atletas.find(x=>x.id===a.id),a);} else D.atletas.push({...a,id:uid(),ativo:true}); },
@@ -325,11 +328,12 @@ function SupaStore(sb){
     },
     async criarPedido(p){ ok(await sb.from("pedidos").insert(p)); },
     async recusarPedido(id,t){ ok(await sb.rpc("recusar_pedido",{p_pedido:id,p_resposta:t})); },
+    async fecharPedido(id,t){ ok(await sb.rpc("fechar_pedido",{p_pedido:id,p_motivo:t})); },
     async aceitarPedido(id,ep,t){ return ok(await sb.rpc("aceitar_pedido",{p_pedido:id,p_episodio:ep,p_resposta:t})); },
     async abrirEpisodio(a,ep){ return ok(await sb.rpc("abrir_episodio",{p_atleta:a,p_dados:ep})); },
     async atualizarEpisodio(id,patch){ ok(await sb.from("episodios").update(patch).eq("id",id)); },
     async criarSessao(s){ ok(await sb.from("sessoes").insert(s)); },
-    async darAlta(id,d,c,n){ ok(await sb.rpc("dar_alta",{p_episodio:id,p_data:d||null,p_criterios:c,p_notas:n})); },
+    async darAlta(id,d,c,n,m="recuperado"){ ok(await sb.rpc("dar_alta",{p_episodio:id,p_data:d||null,p_criterios:c,p_notas:n,p_motivo:m})); },
     async atualizarSeguro(id,o){ ok(await sb.rpc("atualizar_seguro",{p_episodio:id,p_estado:o.seguro_estado,p_data:o.seguro_data,p_seguradora:o.seguro_seguradora,p_processo:o.seguro_processo,p_notas:o.seguro_notas})); },
     async guardarFicha(f){ ok(await sb.from("fichas_clinicas").upsert(f)); },
     async guardarAtleta(a){ a.id ? ok(await sb.from("atletas").update(a).eq("id",a.id)) : ok(await sb.from("atletas").insert(a)); },
@@ -379,6 +383,7 @@ const nomeP = id => P(id)?.nome || "—";
 const epsDe = id => S.episodios.filter(e=>e.atleta_id===id).sort((a,b)=>b.aberto_em.localeCompare(a.aberto_em));
 const sesDe = id => S.sessoes.filter(s=>s.episodio_id===id).sort((a,b)=>b.data.localeCompare(a.data));
 const estadoDe = id => { const e = S.estado.find(x=>x.atleta_id===id); return e ? e.disponibilidade : null; };
+const nomeAt = a => a ? (clin() ? `<a href="#atleta" class="nome-at" data-atleta="${h(a.id)}">${h(a.nome)}</a>` : h(a.nome)) : "—";
 const tag = a => a ? `${MOD_ABR[a.modalidade]||"Modalidade ?"} ${a.escalao}` : "";
 const modN = m => MODS[m] || "Por confirmar";
 const porAtualizar = a => !a.modalidade || /confirmar/i.test(a.escalao||"");
@@ -391,7 +396,7 @@ const seguroCell = (id, botao) => { const e = S.estado.find(x=>x.atleta_id===id)
 const assiduidade = l => { const r = l.filter(m=>!["marcada","cancelada"].includes(m.estado)); const n=k=>r.filter(m=>m.estado===k).length;
   return {total:r.length, comp:n("compareceu"), atA:n("atrasado_atendido"), atN:n("atrasado_nao_atendido"), falt:n("faltou"), pct:r.length?Math.round((n("compareceu")+n("atrasado_atendido"))/r.length*100):null}; };
 
-function toast(t){ const d=document.createElement("div"); d.className="toast"; d.textContent=t; document.body.append(d); setTimeout(()=>d.remove(),2600); }
+function toast(t){ document.querySelectorAll(".toast").forEach(x=>x.remove()); const d=document.createElement("div"); d.className="toast"; const erro=/^Erro/.test(t); if(erro){ d.style.background="var(--red)"; d.style.color="#fff"; d.title="Toque para fechar"; d.style.cursor="pointer"; d.onclick=()=>d.remove(); } d.textContent=t+(erro?"  ✕":""); document.body.append(d); setTimeout(()=>d.remove(), erro?12000:2600); }
 function ecraPassword(){
   root.innerHTML = `<form class="login" id="fpw"><img src="${CREST}" alt="Fayal Sport Club" style="width:72px;display:block;margin:0 auto 12px">
   <h2 style="text-align:center">Escolha a sua palavra-passe</h2><p class="small mute" style="text-align:center">Por segurança, no primeiro acesso tem de definir uma palavra-passe só sua (mínimo 8 caracteres).</p>
@@ -443,7 +448,7 @@ V.painel = () => {
   const kp = `<div class="kpis"><div class="kpi"><b>${pend.length}</b><span>Pedidos pendentes</span></div><div class="kpi g"><b>${est.length}</b><span>Em tratamento</span></div>
     <div class="kpi r"><b>${n("indisponivel")}</b><span>Indisponíveis</span></div><div class="kpi a"><b>${n("condicionado")+n("por_avaliar")}</b><span>Condicionados / por avaliar</span></div></div>`;
   const lista = est.length ? `<table class="stack"><thead><tr><th>Atleta</th><th>Equipa</th><th>Estado</th><th>Seguro desportivo</th><th>Regresso previsto</th></tr></thead><tbody>${est.sort((a,b)=>a.disponibilidade.localeCompare(b.disponibilidade)).map(e=>{const a=A(e.atleta_id);
-    return `<tr class="${clin()?"click":""}" data-atleta="${h(a.id)}"><td><b>${h(a.nome)}</b></td><td>${h(tag(a))}</td><td>${estadoCell(a.id)}</td><td>${seguroCell(a.id,!clin())}</td><td>${fD(e.previsao_regresso)}</td></tr>`;}).join("")}</tbody></table>`
+    return `<tr class="${clin()?"click":""}" data-atleta="${h(a.id)}"><td><b>${nomeAt(a)}</b></td><td>${h(tag(a))}</td><td>${estadoCell(a.id)}</td><td>${seguroCell(a.id,!clin())}</td><td>${fD(e.previsao_regresso)}</td></tr>`;}).join("")}</tbody></table>`
     : `<p class="empty">Nenhum atleta em tratamento.</p>`;
   const head = `<div class="top"><div><h1>${clin()?"Gabinete de fisioterapia":"Disponibilidade dos atletas"}</h1><p>${h(diaSem(hoje()))}, ${fD(hoje())}</p></div>
     <button class="btn p" data-act="novo-pedido">Novo pedido</button></div>`;
@@ -462,14 +467,14 @@ V.painel = () => {
     </div></div><div class="card"><h3>Atletas em tratamento</h3>${lista}</div>`;
 };
 function cartaoPedidoCurto(p){ const a=A(p.atleta_id);
-  return `<div class="ap" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${h(a?.nome)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small">${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</span></div>
+  return `<div class="ap" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small">${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</span></div>
   <div class="row">${p.prioridade==="urgente"?chip("urgente","Urgente"):""}${clin()?`<button class="btn s p" data-act="aceitar" data-id="${h(p.id)}">Aceitar</button>`:chip("pendente","Pendente")}</div></div>`; }
 function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id || S.me.papel==="admin";
-  return `<div class="ap ${h(m.estado)}"><time>${hora(m.inicio)}</time><div><a href="#atleta" data-atleta="${h(a?.id)}"><b>${h(a?.nome)}</b></a> <span class="mute small">${h(tag(a))}</span><br><span class="small mute">${h(nomeP(m.fisio_id))}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
+  return `<div class="ap ${h(m.estado)}"><time>${hora(m.inicio)}</time><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small mute">${h(nomeP(m.fisio_id))}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
   <div class="row">${m.estado==="marcada"&&meu?`<button class="btn s p" data-act="presenca" data-id="${h(m.id)}">Presença</button><button class="btn s" data-act="marc-edit" data-id="${h(m.id)}">Editar</button>`:chip(MARC_CLS[m.estado],MARC[m.estado])+(meu&&m.estado!=="marcada"?` <button class="btn s" data-act="marc-edit" data-id="${h(m.id)}" aria-label="Corrigir">Corrigir</button>`:"")}</div></div>`; }
 
 V.pedidos = () => {
-  const tabs = [["pendente","Pendentes"],["aceite","Aceites"],["recusado","Recusados"],["todos","Todos"]];
+  const tabs = [["pendente","Pendentes"],["aceite","Aceites"],["recusado","Recusados"],["sem_necessidade","Já não precisam"],["todos","Todos"]];
   const l = S.pedidos.filter(p=>F.pedidos==="todos"||p.estado===F.pedidos).sort((a,b)=>(b.prioridade==="urgente")-(a.prioridade==="urgente")||(F.pedidos==="pendente"?a.criado_em.localeCompare(b.criado_em):b.criado_em.localeCompare(a.criado_em)));
   return `<div class="top"><div><h1>Pedidos de fisioterapia</h1><p>${clin()?"Pedidos feitos pelos diretores, pela gestão ou pelos fisioterapeutas.":"Pedidos dos atletas dos seus escalões."}</p></div><div class="row">${clin()?`<button class="btn" data-act="importar">Importar lista</button>`:""}<button class="btn p" data-act="novo-pedido">Novo pedido</button></div></div>
   <div class="tabs">${tabs.map(([k,t])=>`<button class="${F.pedidos===k?"on":""}" data-f="pedidos" data-v="${k}">${t} (${k==="todos"?S.pedidos.length:S.pedidos.filter(p=>p.estado===k).length})</button>`).join("")}</div>
@@ -477,14 +482,14 @@ V.pedidos = () => {
 };
 function cartaoPedido(p){ const a=A(p.atleta_id);
   const linha = (k,v) => v===undefined||v===null||v==="" ? "" : `<div><span class="mute small">${k}</span><br>${h(v)}</div>`;
-  return `<div class="card"><h3><span>${h(a?.nome)} <span class="mute small">${h(tag(a))}</span></span><span class="row">${p.prioridade==="urgente"?chip("urgente","Urgente"):""}${chip(p.estado,{pendente:"Pendente",aceite:"Aceite",recusado:"Recusado"}[p.estado])}</span></h3>
+  return `<div class="card"><h3><span>${nomeAt(a)} <span class="mute small">${h(tag(a))}</span></span><span class="row">${p.prioridade==="urgente"?chip("urgente","Urgente"):""}${chip(p.estado,PED_EST[p.estado])}</span></h3>
   <div class="grid g3 small">${linha("Localização da queixa",p.localizacao)}${linha("Data de início",fD(p.data_inicio))}${linha("Contexto",CTX[p.contexto])}
   ${linha("Dor (0–10)",p.dor)}${linha("Edema/inchaço",p.edema==null?"":p.edema?"Sim":"Não")}${linha("Limitação do movimento",p.limitacao)}
   ${linha("Capacidade funcional",CAP[p.capacidade])}${linha("Evolução",EVO[p.evolucao])}${linha("Avaliação/tratamento anterior",p.avaliado_antes?("Sim — "+(p.tratamento_previo||"")):p.avaliado_antes===false?"Não":"")}</div>
   ${p.como_surgiu?`<p class="small"><span class="mute">Como surgiu:</span> ${h(p.como_surgiu)}</p>`:""}${p.observacoes?`<p class="small"><span class="mute">Observações:</span> ${h(p.observacoes)}</p>`:""}
   <p class="small mute">Pedido por ${h(nomeP(p.criado_por))} em ${fD(p.criado_em.slice(0,10))}${p.respondido_em?` · respondido por ${h(nomeP(p.respondido_por))} em ${fD(p.respondido_em.slice(0,10))}`:""}</p>
   ${p.resposta?`<p class="warn">${h(p.resposta)}</p>`:""}
-  ${p.estado==="pendente"&&clin()?`<div class="row"><button class="btn p" data-act="aceitar" data-id="${h(p.id)}">Aceitar e abrir processo</button><button class="btn" data-act="recusar" data-id="${h(p.id)}">Recusar / encaminhar</button></div>`:""}
+  ${p.estado==="pendente"&&clin()?`<div class="row"><button class="btn p" data-act="aceitar" data-id="${h(p.id)}">Aceitar e abrir processo</button><button class="btn" data-act="recusar" data-id="${h(p.id)}">Recusar / encaminhar</button><button class="btn" data-act="sem-nec" data-id="${h(p.id)}">Já não precisa</button></div>`:""}
   ${p.estado==="pendente"&&!clin()&&p.criado_por===S.me.id?`<button class="btn s" data-act="editar-pedido" data-id="${h(p.id)}">Editar pedido</button>`:""}
   ${p.episodio_id&&clin()?`<button class="btn s" data-atleta="${h(p.atleta_id)}">Ver processo clínico</button>`:""}</div>`; }
 
@@ -517,7 +522,7 @@ V.atletas = () => {
   ${clin()?`<select data-filter="mod" aria-label="Modalidade">${opts(MODS,F.mod,"Todas as modalidades")}</select>`:""}<select data-filter="esc" aria-label="Escalão">${opts(escs,F.esc,"Todos os escalões")}</select></div>
   <div class="card"><table class="stack"><thead><tr><th>Atleta</th><th>Modalidade</th><th>Escalão</th><th>Estado</th>${clin()?"<th>Processos</th><th>Último atendimento</th>":"<th>Seguro desportivo</th><th>Regresso previsto</th>"}</tr></thead><tbody>
   ${l.map(a=>{const st=estadoDe(a.id); const ses=clin()?S.sessoes.filter(s=>epsDe(a.id).some(e=>e.id===s.episodio_id)).map(s=>s.data).sort().pop():null;
-    return `<tr class="${clin()?"click":""}" data-atleta="${clin()?h(a.id):""}"><td><b>${h(a.nome)}</b></td><td>${h(modN(a.modalidade))}</td><td>${h(a.escalao)}${porAtualizar(a)?" "+chip("upd","Por atualizar"):""}</td><td>${st?estadoCell(a.id):S.pedidos.some(p=>p.atleta_id===a.id&&p.estado==="pendente")?chip("pendente","Aguarda avaliação"):`<span class="mute small">Sem tratamento</span>`}</td>
+    return `<tr class="${clin()?"click":""}" data-atleta="${clin()?h(a.id):""}"><td><b>${nomeAt(a)}</b></td><td>${h(modN(a.modalidade))}</td><td>${h(a.escalao)}${porAtualizar(a)?" "+chip("upd","Por atualizar"):""}</td><td>${st?estadoCell(a.id):S.pedidos.some(p=>p.atleta_id===a.id&&p.estado==="pendente")?chip("pendente","Aguarda avaliação"):`<span class="mute small">Sem tratamento</span>`}</td>
     ${clin()?`<td class="num">${epsDe(a.id).length||""}</td><td>${fD(ses)}</td>`:`<td>${seguroCell(a.id,true)}</td><td>${fD(S.estado.find(e=>e.atleta_id===a.id)?.previsao_regresso)}</td>`}</tr>`;}).join("")||`<tr><td colspan="6" class="empty">Nenhum atleta encontrado.</td></tr>`}</tbody></table></div>`;
 };
 
@@ -532,6 +537,7 @@ V.atleta = () => {
   <div class="row"><button class="btn" data-act="nova-marc" data-atleta-id="${h(a.id)}">Marcar sessão</button><button class="btn" data-act="abrir-ep" data-id="${h(a.id)}">Abrir processo</button><button class="btn" data-act="editar-atleta" data-id="${h(a.id)}">Dados</button></div></div>
   ${porAtualizar(a)?`<p class="warn">Dados do atleta por atualizar: confirme modalidade e escalão em «Dados».</p>`:""}${!a.consentimento_data?`<p class="warn">Falta registar o consentimento do atleta/encarregado de educação para o tratamento de dados de saúde.</p>`:""}
   <div class="grid g2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div>
+  ${historicoAtleta(a)}
   <div class="card"><h3>Processos clínicos <span class="small mute">${eps.length} no total · ${eps.filter(e=>e.recidiva).length} recidiva(s)</span></h3>${eps.length?eps.map(cartaoEp).join(""):`<p class="empty">Sem processos registados.</p>`}</div>
   </div><div><div class="card"><h3>Ficha clínica <button class="btn s" data-act="ficha" data-id="${h(a.id)}">Editar</button></h3>
   ${ficha.length?ficha.map(([k,v])=>`<p class="small" style="margin:6px 0"><span class="mute">${h(k)}</span><br>${h(v)}</p>`).join(""):`<p class="empty small">Ficha por preencher (anamnese, antecedentes, alergias…).</p>`}</div>
@@ -539,15 +545,31 @@ V.atleta = () => {
     <p class="small" style="margin:6px 0 0">${chip("apto",s_.comp+" compareceu")} ${chip("condicionado",s_.atA+" atrasado, atendido")} ${chip("indisponivel",s_.atN+" atrasado, não atendido")} ${chip("indisponivel",s_.falt+" faltou")}</p>`:`<p class="empty small">Sem marcações passadas.</p>`}</div>`;})()}
   <div class="card"><h3>Próximas marcações</h3>${S.marcacoes.filter(m=>m.atleta_id===a.id&&m.estado==="marcada").sort((x,y)=>x.inicio.localeCompare(y.inicio)).map(m=>`<p class="small">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} ${hora(m.inicio)} · ${h(nomeP(m.fisio_id))}</p>`).join("")||`<p class="empty small">Nenhuma.</p>`}</div></div></div>`;
 };
+function historicoAtleta(a){
+  const ev=[];
+  S.pedidos.filter(p=>p.atleta_id===a.id).forEach(p=>{ const d=(p.respondido_em||p.criado_em).slice(0,10);
+    ev.push({d:p.criado_em.slice(0,10),cls:"pendente",t:`Pedido: ${p.localizacao}`,s:`por ${nomeP(p.criado_por)}`});
+    if(p.estado==="recusado") ev.push({d,cls:"indisponivel",t:"Pedido recusado",s:p.resposta||""});
+    if(p.estado==="sem_necessidade") ev.push({d,cls:"sem_necessidade",t:"Deixou de precisar de fisioterapia",s:p.resposta||""}); });
+  epsDe(a.id).forEach(e=>{ ev.push({d:e.aberto_em,cls:"f-tratamento",t:`Lesão: ${e.regiao}${e.lado&&e.lado!=="na"?" "+(LADO[e.lado]||"").toLowerCase():""} — ${e.diagnostico||"sem diagnóstico"}`,s:[e.mecanismo?MEC[e.mecanismo]:"",(e.tratamento_tipos||[]).join(", ")].filter(Boolean).join(" · ")});
+    const n=sesDe(e.id).length; if(n) ev.push({d:sesDe(e.id)[0].data,cls:"apto",t:`${n} sessão(ões) de tratamento`,s:[...new Set(sesDe(e.id).flatMap(x=>x.tecnicas||[]))].slice(0,6).join(", ")});
+    if(e.estado==="alta") ev.push({d:e.alta_em,cls:e.alta_motivo&&e.alta_motivo!=="recuperado"?"sem_necessidade":"apto",t:(ALTA_MOT[e.alta_motivo]||"Alta")+` (${diasAus(e)} dias)`,s:e.alta_notas||""}); });
+  S.marcacoes.filter(m=>m.atleta_id===a.id&&["faltou","atrasado_nao_atendido","cancelada"].includes(m.estado)).forEach(m=>ev.push({d:diaDe(m.inicio),cls:m.estado==="cancelada"?"recusado":"indisponivel",t:MARC[m.estado],s:`marcação das ${hora(m.inicio)} com ${nomeP(m.fisio_id)}`}));
+  ev.sort((x,y)=>String(y.d).localeCompare(String(x.d)));
+  const c=k=>ev.filter(x=>x.cls===k).length; const peds=S.pedidos.filter(p=>p.atleta_id===a.id);
+  const resumo=[["Lesões",epsDe(a.id).length],["Sessões",S.sessoes.filter(s=>epsDe(a.id).some(e=>e.id===s.episodio_id)).length],["Pedidos recusados",peds.filter(p=>p.estado==="recusado").length],["Já não precisou",peds.filter(p=>p.estado==="sem_necessidade").length+epsDe(a.id).filter(e=>e.alta_motivo==="sem_necessidade").length],["Faltas",S.marcacoes.filter(m=>m.atleta_id===a.id&&["faltou","atrasado_nao_atendido"].includes(m.estado)).length]];
+  return `<div class="card"><h3>Histórico</h3><div class="row" style="margin-bottom:8px">${resumo.map(([k,v])=>`<span class="chip ${v&&k!=="Lesões"&&k!=="Sessões"?"pendente":"f-alta"}">${v} ${h(k.toLowerCase())}</span>`).join("")}</div>
+  ${ev.length?`<div class="tl">${ev.map(x=>`<div><b class="small">${fD(x.d)}</b> ${chip(x.cls,x.t)}${x.s?`<div class="small mute">${h(x.s)}</div>`:""}</div>`).join("")}</div>`:`<p class="empty small">Sem registos.</p>`}</div>`;
+}
 function cartaoEp(e){
   const ses = sesDe(e.id); const d = diasAus(e);
   return `<div class="ep ${e.estado}"><header><div><b>${h(e.regiao)}${e.lado&&e.lado!=="na"?" "+h(LADO[e.lado].toLowerCase()):""}</b> — ${h(e.diagnostico||"sem diagnóstico")}${e.recidiva?" "+chip("pendente","Recidiva"):""}<br>
   <span class="small mute">${h(e.tecido||"")}${e.mecanismo?" · "+h(MEC[e.mecanismo]):""}${e.contexto?" · "+h(CTX[e.contexto]):""} · lesão ${fD(e.data_lesao)} · aberto ${fD(e.aberto_em)}</span></div>
-  <div class="row" style="gap:4px">${e.estado==="ativo"?chip("f-"+e.fase,FASE[e.fase])+chip(e.disponibilidade,DISP[e.disponibilidade]):chip("recusado","Alta "+fD(e.alta_em))}${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?chip("seg","Seguro: "+SEG[e.seguro_estado]):""}</div></header>
+  <div class="row" style="gap:4px">${e.estado==="ativo"?chip("f-"+e.fase,FASE[e.fase])+chip(e.disponibilidade,DISP[e.disponibilidade]):chip(e.alta_motivo&&e.alta_motivo!=="recuperado"?"sem_necessidade":"recusado",(ALTA_MOT[e.alta_motivo]||"Alta")+" "+fD(e.alta_em))}${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?chip("seg","Seguro: "+SEG[e.seguro_estado]):""}</div></header>
   ${e.tratamento_tipos?.length||e.tratamento_descricao?`<p class="small"><span class="mute">Tratamento:</span> ${h((e.tratamento_tipos||[]).join(", "))}${e.tratamento_descricao?` — ${h(e.tratamento_descricao)}`:""}</p>`:""}
   ${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?`<p class="small"><span class="mute">Seguro desportivo:</span> ${h(SEG[e.seguro_estado])}${e.seguro_data?` em ${fD(e.seguro_data)}`:""}${e.seguro_seguradora?` · ${h(e.seguro_seguradora)}`:""}${e.seguro_processo?` · processo ${h(e.seguro_processo)}`:""}</p>`:""}
   <p class="small">${e.estado==="ativo"?`${d} dias desde a lesão · regresso previsto ${fD(e.previsao_regresso)}`:`${d} dias de ausência · gravidade ${gravidade(d)}`} · ${ses.length} sessão(ões)${ses.length?` · dor: ${ses.slice().reverse().map(s=>s.dor??"–").join(" → ")}`:""}</p>
-  ${e.estado==="ativo"?`<div class="row"><button class="btn s p" data-act="sessao" data-id="${h(e.id)}">Registar sessão</button><button class="btn s" data-act="editar-ep" data-id="${h(e.id)}">Estado e tratamento</button><button class="btn s" data-act="seguro" data-id="${h(e.id)}">Seguro desportivo</button><button class="btn s" data-act="alta" data-id="${h(e.id)}">Dar alta</button></div>`
+  ${e.estado==="ativo"?`<div class="row"><button class="btn s p" data-act="sessao" data-id="${h(e.id)}">Registar sessão</button><button class="btn s" data-act="editar-ep" data-id="${h(e.id)}">Estado e tratamento</button><button class="btn s" data-act="seguro" data-id="${h(e.id)}">Seguro desportivo</button><button class="btn s" data-act="alta" data-id="${h(e.id)}">Alta / fechar</button></div>`
    :`<p class="small"><span class="mute">Critérios de alta:</span> ${h(e.alta_criterios.join("; ")||"—")}${e.alta_notas?`<br><span class="mute">Notas:</span> ${h(e.alta_notas)}`:""}</p>`}
   ${ses.length?`<details ${e.estado==="ativo"?"open":""}><summary class="small" style="cursor:pointer;margin-top:8px">Histórico de sessões</summary><div class="tl">${ses.map(s=>`<div><b class="small">${fD(s.data)}</b> <span class="small mute">· ${h(nomeP(s.fisio_id))} · dor ${h(s.dor??"—")}/10${s.presenca==="atrasado_atendido"?" · chegou atrasado":""}</span> ${s.disponibilidade?chip(s.disponibilidade,DISP[s.disponibilidade]):""}
     <div class="soap">${[["S",s.subjetivo],["O",s.objetivo],["A",s.avaliacao],["P",s.plano]].filter(x=>x[1]).map(([k,v])=>`<b>${k}</b><span>${h(v)}</span>`).join("")}</div>
@@ -751,14 +773,16 @@ document.addEventListener("click", async ev => {
   if (act==="aceitar"){ const p=S.pedidos.find(x=>x.id===id); return modal(`Aceitar pedido — ${A(p.atleta_id).nome}`, `<p class="small mute">Queixa: ${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</p>${camposEp({},p)}
     <label>Mensagem para quem pediu</label><input name="resposta" placeholder="ex.: avaliação amanhã às 18h no gabinete">`, async()=>{const o=fd(); if(!o.regiao) return toast("Indique a região corporal.");
     await run(()=>store.aceitarPedido(id,epDados(o),o.resposta||null),"Processo aberto.");},"Aceitar e abrir processo"); }
+  if (act==="sem-nec") return modal("Já não precisa de fisioterapia", `<label>Motivo</label><textarea name="resposta" placeholder="ex.: melhorou sem tratamento; foi tratado fora do clube">Melhorou e deixou de precisar.</textarea>`,
+    async()=>{const o=fd(); await run(()=>store.fecharPedido(id,o.resposta||"Deixou de precisar."),"Pedido fechado.");},"Confirmar");
   if (act==="recusar") return modal("Recusar ou encaminhar", `<label>Motivo / orientação</label><textarea name="resposta" required placeholder="ex.: encaminhar para médico de família; reavaliar se persistir"></textarea>`,
     async()=>{const o=fd(); if(!o.resposta) return toast("Escreva o motivo."); await run(()=>store.recusarPedido(id,o.resposta),"Pedido respondido.");},"Confirmar");
   if (act==="abrir-ep") return modal(`Abrir processo — ${A(id).nome}`, camposEp(), async()=>{const o=fd(); if(!o.regiao) return toast("Indique a região corporal."); await run(()=>store.abrirEpisodio(id,epDados(o)),"Processo aberto.");});
   if (act==="editar-ep"){ const e=S.episodios.find(x=>x.id===id); return modal("Editar processo", camposEp(e), async()=>{const o=fd(); await run(()=>store.atualizarEpisodio(id,epDados(o)),"Processo atualizado.");}); }
   if (act==="sessao") return formSessao(S.episodios.find(x=>x.id===id));
-  if (act==="alta"){ const e=S.episodios.find(x=>x.id===id); return modal(`Dar alta — ${A(e.atleta_id).nome}`, `<label>Data da alta</label><input type="date" name="data" value="${hoje()}" max="${hoje()}">
+  if (act==="alta"){ const e=S.episodios.find(x=>x.id===id); return modal(`Dar alta — ${A(e.atleta_id).nome}`, `<label>Desfecho</label>${radios("motivo",ALTA_MOT,"recuperado")}<label>Data</label><input type="date" name="data" value="${hoje()}" max="${hoje()}">
     <label>Critérios de regresso cumpridos</label>${checks("criterios",CRITERIOS)}<label>Notas / recomendações (prevenção, carga progressiva)</label><textarea name="notas"></textarea>
-    <p class="small mute">Dias de ausência registados: ${diasAus({...e,alta_em:hoje()})}</p>`, async()=>{const o=fd(); await run(()=>store.darAlta(id,o.data,arr(o.criterios),o.notas),"Alta registada. Atleta apto.");},"Dar alta"); }
+    <p class="small mute">Dias de ausência registados: ${diasAus({...e,alta_em:hoje()})}</p>`, async()=>{const o=fd(); await run(()=>store.darAlta(id,o.data,arr(o.criterios),o.notas,o.motivo||"recuperado"),"Processo fechado.");},"Fechar processo"); }
   if (act==="ficha"){ const f=S.fichas.find(x=>x.atleta_id===id)||{}; return modal(`Ficha clínica — ${A(id).nome}`, `<div class="f2"><div><label>Membro dominante</label><select name="membro_dominante">${opts({direito:"Direito",esquerdo:"Esquerdo",ambos:"Ambos"},f.membro_dominante||"","—")}</select></div><div><label>Posição</label><input name="posicao" value="${h(f.posicao||"")}"></div>
     <div><label>Altura (cm)</label><input type="number" name="altura_cm" value="${h(f.altura_cm||"")}"></div><div><label>Peso (kg)</label><input type="number" step="0.1" name="peso_kg" value="${h(f.peso_kg||"")}"></div></div>
     <label>Data do exame médico-desportivo</label><input type="date" name="exame_medico_data" value="${h(f.exame_medico_data||"")}">
