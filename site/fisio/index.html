@@ -205,10 +205,10 @@ const LADO = {esquerdo:"Esquerdo",direito:"Direito",bilateral:"Bilateral",centra
 const CATMAT = {consumivel:"Consumível",ligaduras:"Ligaduras/tape",medicacao_topica:"Géis/cremes",equipamento:"Equipamento",exercicio:"Material de exercício",outro:"Outro"};
 const ENC = {rascunho:"Rascunho",submetida:"A aguardar aprovação",aprovada:"Aprovada",recusada:"Recusada",encomendada:"Encomendada",recebida:"Recebida"};
 const PED_EST = {pendente:"Pendente",aceite:"Aceite",recusado:"Encerrado",sem_necessidade:"Já não precisa"};
-const TRI = {info:"Pedir informação adicional",aval_focalizada:"Avaliação presencial focalizada",aval_complexa:"Avaliação presencial complexa",continuidade:"Tratamento de continuidade",reavaliacao:"Reavaliação",monitorizacao:"Orientação inicial e monitorização",exercicio:"Exercício autónomo",referenciacao:"Referenciação médica"};
-const TRI_DIR = {info:"Pedido de informação",aval_focalizada:"Triado — aguarda avaliação",aval_complexa:"Triado — aguarda avaliação",continuidade:"Triado — aguarda atendimento",reavaliacao:"Aguarda reavaliação",monitorizacao:"Em monitorização",exercicio:"Exercício autónomo",referenciacao:"Encaminhado para avaliação médica"};
-const TRI_DUR = {aval_focalizada:15,aval_complexa:30,continuidade:15,reavaliacao:10};
-const FILA_TRI = ["continuidade","reavaliacao","aval_focalizada","aval_complexa"];
+const TRI = {info:"Pedir informação adicional",aval_presencial:"Avaliação presencial",continuidade:"Tratamento de continuidade",reavaliacao:"Reavaliação",monitorizacao:"Orientação inicial e monitorização",exercicio:"Exercício autónomo",referenciacao:"Referenciação médica"};
+const TRI_DIR = {info:"Pedido de informação",aval_presencial:"Triado — aguarda avaliação",continuidade:"Triado — aguarda atendimento",reavaliacao:"Aguarda reavaliação",monitorizacao:"Em monitorização",exercicio:"Exercício autónomo",referenciacao:"Encaminhado para avaliação médica"};
+const TRI_DUR = {aval_presencial:30,continuidade:15,reavaliacao:10};
+const FILA_TRI = ["continuidade","reavaliacao","aval_presencial"];
 const CONF = {mantem:"Mantém necessidade de avaliação",melhorar:"Está a melhorar",sem_queixas:"Já não apresenta queixas",indisponivel:"Está indisponível para atendimento",aguarda:"Aguarda confirmação"};
 const ALTA_MOT = {recuperado:"Recuperado / apto",sem_necessidade:"Deixou de precisar",encaminhado_externo:"Encaminhado para fora do clube",abandonou:"Abandonou o tratamento"};
 const MARC = {marcada:"Marcada",compareceu:"Compareceu",atrasado_atendido:"Atrasado — atendido",atrasado_nao_atendido:"Atrasado — não atendido",faltou:"Faltou",cancelada:"Cancelada"};
@@ -677,7 +677,7 @@ function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id 
 
 V.pedidos = () => {
   const pd = p => p.estado==="pendente", tri = k => p => pd(p)&&p.triagem===k;
-  const LISTAS = [["triar","Por triar",p=>pd(p)&&!p.triagem],["info","A aguardar informação",tri("info")],["confirmar","A confirmar",precisaConf],["presencial","Avaliação presencial",p=>pd(p)&&["aval_focalizada","aval_complexa"].includes(p.triagem)],
+  const LISTAS = [["triar","Por triar",p=>pd(p)&&!p.triagem],["info","A aguardar informação",tri("info")],["confirmar","A confirmar",precisaConf],["presencial","Avaliação presencial",p=>pd(p)&&p.triagem==="aval_presencial"],
     ["continuidade","Continuidade",tri("continuidade")],["reavaliacao","Reavaliações",tri("reavaliacao")],["monitorizacao","Monitorização",tri("monitorizacao")],["exercicio","Exercício autónomo",tri("exercicio")],["referenciacao","Referenciados",tri("referenciacao")],
     ["aceite","Em tratamento",p=>p.estado==="aceite"],["recusado","Encerrados",p=>p.estado==="recusado"],["sem_necessidade","Já não precisam",p=>p.estado==="sem_necessidade"],["todos","Todos",()=>true]];
   if (!LISTAS.some(x=>x[0]===F.pedidos)) F.pedidos="triar";
@@ -1025,7 +1025,7 @@ V.ajuda = () => {
     <h2>O que não vê, e porquê</h2><p>Diagnósticos, notas clínicas, exames e relatórios médicos são reservados aos fisioterapeutas (dados de saúde de menores, RGPD). Só vê os atletas das equipas que lhe estão atribuídas.</p>`;
   const fis = `<h2>Triagem</h2><ol><li>Em <b>Pedidos → Por triar</b>, toque em <b>Triar pedido</b>. Vê os dias em espera, a informação em falta, processos ativos e o histórico.</li>
       <li>Os <b>sinais ⚑</b> (dor ≥ 8, não treina, a piorar, dificuldade em apoiar, traumatismo com inchaço) chamam a atenção mas <b>não definem a prioridade</b>: cruze com o mecanismo, a limitação funcional e a evolução.</li>
-      <li>Escolha a decisão (pedir informação, avaliação focalizada/complexa, continuidade, reavaliação, monitorização, exercício autónomo, referenciação médica). Prioridade, duração, responsável e datas são seus.</li>
+      <li>Escolha a decisão (pedir informação, avaliação presencial, continuidade, reavaliação, monitorização, exercício autónomo, referenciação médica). Prioridade, duração, responsável e datas são seus.</li>
       <li>As <b>observações confidenciais</b> só são vistas por fisioterapeutas. Com «Abrir logo o pedido seguinte» tria a lista de seguida.</li></ol>
     <h2>Lista de espera</h2><p>Ordem: tratamentos de continuidade → reavaliações dentro do prazo → prioridade clínica → data de entrada. Os filtros não mudam a numeração.</p>
     <h2>Agenda</h2><ol><li><b>Agenda → Gerar proposta de agenda</b>: escolha o dia. A proposta respeita horários, duração, responsável, voleibol fora da agenda da Inês, treinos (antes do treino só para quem treina) e não sobrepõe nem retira marcações.</li>
