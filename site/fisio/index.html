@@ -206,7 +206,7 @@ const DADOS_INICIAIS = null;
 const MODS = {futebol:"Futebol",basquetebol:"Basquetebol",voleibol:"Voleibol"};
 const MOD_ABR = {futebol:"Fut.",basquetebol:"Basq.",voleibol:"Vol."};
 const ESCALOES = {
-  futebol:["Benjamins","Infantis","Iniciados","Juvenis","Juniores","Seniores Masc.","Seniores Fem."],
+  futebol:["Petizes","Traquinas","Benjamins","Infantis","Iniciados","Juvenis","Juniores","Seniores Masc.","Seniores Fem."],
   basquetebol:["Sub-14","Sub-16","Sub-18","Seniores Fem."],
   voleibol:["Sub-15","Sub-17","Sub-19","Seniores Masc."]};
 const REGIOES = ["Cabeça/face","Pescoço/coluna cervical","Ombro","Braço","Cotovelo","Antebraço","Punho","Mão/dedos","Tórax","Coluna torácica","Coluna lombar/sacro","Abdómen","Anca/virilha","Coxa","Joelho","Perna","Tornozelo","Pé","Várias/não especificada"];
@@ -579,7 +579,7 @@ const EQ = id => (S.equipas||[]).find(q=>q.id===id);
 const nomeEq = q => q ? `${MOD_ABR[q.modalidade]||""} ${q.escalao}${q.nome&&q.nome!=="A"?" "+q.nome:""}` : "";
 const tag = a => { if(!a) return ""; const q=a.equipa_id&&EQ(a.equipa_id); return q ? nomeEq(q) : `${MOD_ABR[a.modalidade]||"Modalidade ?"} ${a.escalao}`; };
 const equipasDe = p => (S.dirEq||[]).filter(d=>d.perfil_id===p.id).map(d=>EQ(d.equipa_id)).filter(Boolean);
-const optsEquipas = (sel, vazio) => `<option value="">${h(vazio)}</option>` + Object.entries(MODS).map(([m,t])=>{ const l=(S.equipas||[]).filter(q=>q.modalidade===m&&(q.ativo||q.id===sel)).sort((a,b)=>(a.escalao+a.nome).localeCompare(b.escalao+b.nome)); return l.length?`<optgroup label="${h(t)}">${l.map(q=>`<option value="${h(q.id)}" ${q.id===sel?"selected":""}>${h(nomeEq(q))}${q.ativo?"":" (inativa)"}</option>`).join("")}</optgroup>`:""; }).join("");
+const optsEquipas = (sel, vazio) => `<option value="">${h(vazio)}</option>` + Object.entries(MODS).map(([m,t])=>{ const l=(S.equipas||[]).filter(q=>q.modalidade===m&&(q.ativo||q.id===sel)).sort((a,b)=>{const ix=q=>{const i=(ESCALOES[m]||[]).indexOf(q.escalao); return i<0?99:i;}; return ix(a)-ix(b)||a.escalao.localeCompare(b.escalao)||a.nome.localeCompare(b.nome);}); return l.length?`<optgroup label="${h(t)}">${l.map(q=>`<option value="${h(q.id)}" ${q.id===sel?"selected":""}>${h(nomeEq(q))}${q.ativo?"":" (inativa)"}</option>`).join("")}</optgroup>`:""; }).join("");
 const modN = m => MODS[m] || "Por confirmar";
 const porAtualizar = a => !a.modalidade || /confirmar/i.test(a.escalao||"");
 const diasAus = e => dias(e.data_lesao||e.aberto_em, e.alta_em);
@@ -1105,7 +1105,7 @@ function lerLista(txt){
     const mod=/futebol/.test(t)?"futebol":/basquet/.test(t)?"basquetebol":/v[oó]lei/.test(t)?"voleibol":null;
     if(!mod && det && !loc) loc=det;
     let esc="Por confirmar"; const sub=t.match(/sub-?\s?(\d+)/);
-    if(/benjamim/.test(t)) esc="Benjamins"; else if(/traquina/.test(t)) esc="Traquinas"; else if(/infantil/.test(t)) esc="Infantis"; else if(/iniciad/.test(t)) esc="Iniciados";
+    if(/petiz/.test(t)) esc="Petizes"; else if(/benjamim/.test(t)) esc="Benjamins"; else if(/traquina/.test(t)) esc="Traquinas"; else if(/infantil/.test(t)) esc="Infantis"; else if(/iniciad/.test(t)) esc="Iniciados";
     else if(/juvenil/.test(t)) esc="Juvenis"; else if(/j[uú]nior/.test(t)) esc="Juniores"; else if(/s[eé]nior.*femin/.test(t)) esc="Seniores Fem.";
     else if(/s[eé]nior/.test(t)) esc=mod==="futebol"?"Seniores Masc.":"Seniores (por confirmar)"; else if(sub) esc="Sub-"+sub[1];
     out.push({tipo:sec,nome,modalidade:mod,escalao:esc,localizacao:loc||"Por especificar"});
@@ -1482,7 +1482,7 @@ document.addEventListener("click", async ev => {
     async()=>{const o=fd(); if(!o.nome) return toast("Indique o nome."); if(!p.id&&!store.demo&&(!o.username||!o.password)) return toast("Indique utilizador e palavra-passe.");
       await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:null,escaloes:[],acesso_global:o.papel==="diretor"&&!!o.acesso_global,equipas:o.papel==="diretor"&&!o.acesso_global?arr(o.equipas):[],gere_encomendas:!!o.gere_encomendas,aprova_agendas:o.papel!=="diretor"&&!!o.aprova_agendas,modalidades_excluidas:o.papel==="fisio"?arr(o.modalidades_excluidas):[]}),"Utilizador guardado.");}); }
   if (act==="equipas") return modal("Equipas", `<p class="small mute">Crie as equipas de cada escalão (A, B…). Desativar uma equipa retira o acesso dos diretores a essa equipa, mas mantém o histórico.</p>
-    <table class="stack"><thead><tr><th>Equipa</th><th>Atletas</th><th>Estado</th><th></th></tr></thead><tbody>${(S.equipas||[]).slice().sort((a,b)=>(a.modalidade+a.escalao+a.nome).localeCompare(b.modalidade+b.escalao+b.nome)).map(q=>`<tr><td><b>${h(nomeEq(q))}</b></td><td>${S.atletas.filter(a=>a.equipa_id===q.id).length}</td><td>${q.ativo?"Ativa":chip("recusado","Inativa")}</td><td><button class="btn s" data-act="eq-ativo" data-id="${h(q.id)}">${q.ativo?"Desativar":"Ativar"}</button></td></tr>`).join("")}</tbody></table>
+    <table class="stack"><thead><tr><th>Equipa</th><th>Atletas</th><th>Estado</th><th></th></tr></thead><tbody>${(S.equipas||[]).slice().sort((a,b)=>{const ix=q=>{const i=(ESCALOES[q.modalidade]||[]).indexOf(q.escalao); return i<0?99:i;}; return a.modalidade.localeCompare(b.modalidade)||ix(a)-ix(b)||a.escalao.localeCompare(b.escalao)||a.nome.localeCompare(b.nome);}).map(q=>`<tr><td><b>${h(nomeEq(q))}</b></td><td>${S.atletas.filter(a=>a.equipa_id===q.id).length}</td><td>${q.ativo?"Ativa":chip("recusado","Inativa")}</td><td><button class="btn s" data-act="eq-ativo" data-id="${h(q.id)}">${q.ativo?"Desativar":"Ativar"}</button></td></tr>`).join("")}</tbody></table>
     <h3 style="margin-top:16px">Nova equipa</h3><div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,"")}</select></div><div><label>Escalão</label><input name="escalao" list="escsEq" placeholder="ex.: Juvenis"><datalist id="escsEq">${[...new Set(Object.values(ESCALOES).flat())].map(e=>`<option value="${h(e)}">`).join("")}</datalist></div></div>
     <label>Nome da equipa</label><input name="nome" value="B" placeholder="A, B, …">`,
     async()=>{ const o=fd(); if(!o.escalao||!o.nome) return toast("Indique escalão e nome."); await run(()=>store.guardarEquipa({modalidade:o.modalidade,escalao:o.escalao.trim(),nome:o.nome.trim()}),"Equipa criada."); },"Criar equipa");
