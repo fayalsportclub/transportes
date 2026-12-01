@@ -121,6 +121,11 @@ pre.wa{white-space:pre-wrap;background:var(--fsc2);border-radius:8px;padding:12p
 .sgb.zero{border-left-color:var(--line);opacity:.7}
 .sgb b.n{font-size:24px;display:block;line-height:1.15;color:var(--fsc)}
 .sgb .small a{cursor:pointer;color:inherit;text-decoration:underline;text-decoration-color:var(--line)}
+.anx-i{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.anx-i:last-child{border-bottom:0}
+.anx-ic{font-size:10px;font-weight:800;letter-spacing:.03em;background:var(--fsc2);color:var(--fsc);border-radius:7px;padding:7px 0;width:38px;text-align:center;flex:none}
+.anx-n{font-weight:600;cursor:pointer;word-break:break-word;color:inherit;text-decoration:underline;text-decoration-color:var(--line)}
+.anx-box summary{font-weight:600}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -173,6 +178,9 @@ const PRES = {compareceu:"Compareceu",atrasado_atendido:"Chegou atrasado e foi a
 const FASE = {avaliacao:"Em avaliação",tratamento:"Em tratamento",encaminhado:"Encaminhado (médico/exames)",alta:"Alta"};
 const TRAT = ["Fisioterapia","Reforço/ginásio","Readaptação ao treino","Repouso relativo","Imobilização","Ligadura/órtese","Consulta médica","Exames complementares","Cirurgia"];
 const SEG = {nao_ativado:"Seguro não ativado",ativacao_solicitada:"Ativação solicitada",ativado:"Seguro ativado",em_analise:"Processo em análise",autorizado:"Processo autorizado",recusado:"Processo recusado",encerrado:"Processo encerrado"};
+const TIPO_ANX = {exame:"Exame",relatorio:"Relatório médico",seguro:"Seguro desportivo",outro:"Outro documento"};
+const ANX_MIME = ["application/pdf","image/jpeg","image/png","image/heic","image/heif","image/webp"];
+const fTam = n => n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(n/1024))+" KB";
 const TIPO_EP = {nova:"Lesão nova",recidiva:"Recidiva (mesma lesão, após regresso pleno)",exacerbacao:"Exacerbação (agravamento antes do regresso pleno)"};
 const EST_CLIN = {por_triar:"Por triar",aguarda_avaliacao:"Aguarda avaliação",em_tratamento:"Em tratamento",aguarda_reavaliacao:"Aguarda reavaliação",monitorizacao:"Em monitorização",exercicio:"Exercício autónomo",referenciado:"Referenciado",alta:"Alta clínica",encerrado:"Processo encerrado"};
 const EST_CLIN_CLS = {por_triar:"pendente",aguarda_avaliacao:"pendente",em_tratamento:"f-tratamento",aguarda_reavaliacao:"f-tratamento",monitorizacao:"seg",exercicio:"seg",referenciado:"condicionado",alta:"apto",encerrado:""};
@@ -320,7 +328,7 @@ function DemoStore(){
       const at = D.atletas.filter(ve), ids = new Set(at.map(a=>a.id));
       const est = D.episodios.filter(e=>e.estado==="ativo"&&ids.has(e.atleta_id)).map(e=>({atleta_id:e.atleta_id,disponibilidade:e.disponibilidade,previsao_regresso:e.previsao_regresso,em_tratamento_desde:e.aberto_em,episodio_id:e.id,fase:e.fase,seguro_estado:e.seguro_estado,seguro_data:e.seguro_data,seguro_seguradora:e.seguro_seguradora,seguro_processo:e.seguro_processo}));
       const c = clin();
-      return {me:me(),movimentos:D.movimentos||[],horarios:D.horarios,excecoes:D.excecoes,treinos:D.treinos,config:D.config,notif:D.notif.filter(n=>n.perfil_id===meId),
+      return {me:me(),anexos:(D.anexos||[]).filter(x=>clin()||(x.tipo==="seguro"&&ve(D.atletas.find(a=>a.id===x.atleta_id)||{}))),movimentos:D.movimentos||[],horarios:D.horarios,excecoes:D.excecoes,treinos:D.treinos,config:D.config,notif:D.notif.filter(n=>n.perfil_id===meId),
         agendaDir: clin()?[]:D.marcacoes.filter(m=>!m.proposta&&ve(D.atletas.find(a=>a.id===m.atleta_id)||{})).map(m=>({id:m.id,atleta_id:m.atleta_id,inicio:m.inicio,duracao_min:m.duracao_min,fisio:D.perfis.find(p=>p.id===m.fisio_id)?.nome,estado:m.estado})),
         perfis:D.perfis,notasTri:clin()?(D.notasTri||[]):[],equipas:D.equipas,dirEq:me().papel==="admin"?D.dirEq:D.dirEq.filter(d=>d.perfil_id===meId),atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
         episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:(c||me().gere_encomendas)?D.materiais:[],encomendas:(c||me().gere_encomendas)?D.encomendas:[],itens:(c||me().gere_encomendas)?D.itens:[]};
@@ -331,6 +339,9 @@ function DemoStore(){
     async triarPedido(id,t){ req(clin()); const p=D.pedidos.find(x=>x.id===id); Object.assign(p,{triagem:t.decisao,triado_em:new Date().toISOString(),triado_por:meId,prioridade:t.prioridade,prioridade_fundamento:t.fundamento||null,duracao_prevista:t.duracao,fisio_responsavel:t.fisio,data_prevista_de:t.de,data_prevista_ate:t.ate});
       if(t.decisao==="info") Object.assign(p,{info_pedida:t.info,info_pedida_em:new Date().toISOString()}); if(t.notas){ D.notasTri=(D.notasTri||[]).filter(n=>n.pedido_id!==id); D.notasTri.push({pedido_id:id,notas:t.notas}); } },
     async responderInfo(id,t){ const p=D.pedidos.find(x=>x.id===id); req(ve(D.atletas.find(a=>a.id===p.atleta_id))); req(p.triagem==="info"); Object.assign(p,{info_resposta:t,info_respondida_em:new Date().toISOString(),triagem:null}); },
+    async anexar(ep,tipo,f,mime,desc){ req(clin()||tipo==="seguro"); D.anexos=D.anexos||[]; D.anexos.push({id:uid(),episodio_id:ep.id,atleta_id:ep.atleta_id,tipo,nome:f.name,descricao:desc||null,caminho:URL.createObjectURL(f),tamanho:f.size,mime,autor:meId,criado_em:new Date().toISOString()}); },
+    async urlAnexo(x){ return x.caminho; },
+    async apagarAnexo(x){ D.anexos=(D.anexos||[]).filter(a=>a.id!==x.id); },
     async criarPropostas(l){ req(clin()); l.forEach(m=>D.marcacoes.push({...m,id:uid(),estado:"marcada"})); },
     async apagarPropostas(data){ req(clin()); D.marcacoes=D.marcacoes.filter(m=>!(m.proposta&&diaDe(m.inicio)===data)); },
     async aprovarAgenda(data){ req(me().aprova_agendas); let n=0; D.marcacoes.forEach(m=>{ if(m.proposta&&diaDe(m.inicio)===data){ m.proposta=false; n++; const a=D.atletas.find(x=>x.id===m.atleta_id);
@@ -386,10 +397,10 @@ function SupaStore(sb){
       user = (await sb.auth.getUser()).data.user;
       const me = ok(await sb.from("perfis").select("*").eq("id",user.id).maybeSingle());
       if(!me) throw new Error("Este utilizador ainda não tem perfil atribuído. Peça à gestão do clube.");
-      const [perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,equipas,dirEq,notasTri,horarios,excecoes,treinos,notif,movimentos] = await Promise.all(
-        ["perfis","atletas","pedidos","episodios","sessoes","fichas_clinicas","marcacoes","materiais","encomendas","encomenda_itens","equipas","diretor_equipas","triagem_notas","horarios_fisio","agenda_excecoes","treinos","notificacoes","movimentos_material"].map(t=>all(t)));
+      const [perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,equipas,dirEq,notasTri,horarios,excecoes,treinos,notif,movimentos,anexos] = await Promise.all(
+        ["perfis","atletas","pedidos","episodios","sessoes","fichas_clinicas","marcacoes","materiais","encomendas","encomenda_itens","equipas","diretor_equipas","triagem_notas","horarios_fisio","agenda_excecoes","treinos","notificacoes","movimentos_material","anexos"].map(t=>all(t)));
       const estado = ok(await sb.rpc("estado_atletas"));
-      return {me,perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,estado,equipas,dirEq,notasTri,horarios,excecoes,treinos,notif,movimentos,
+      return {me,perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,estado,equipas,dirEq,notasTri,horarios,excecoes,treinos,notif,movimentos,anexos,
         config: ok(await sb.from("agenda_config").select("*").maybeSingle())||{intervalo_min:0},
         agendaDir: ["admin","fisio"].includes(me.papel) ? [] : ok(await sb.rpc("agenda_diretor"))};
     },
@@ -401,6 +412,11 @@ function SupaStore(sb){
     async triarPedido(id,t){ ok(await sb.rpc("triar_pedido",{p_pedido:id,p_decisao:t.decisao,p_prioridade:t.prioridade,p_fundamento:t.fundamento,p_duracao:t.duracao,p_fisio:t.fisio,p_de:t.de,p_ate:t.ate,p_info:t.info,p_notas:t.notas})); },
     async responderInfo(id,t){ ok(await sb.rpc("responder_info",{p_pedido:id,p_texto:t})); },
     async criarPropostas(l){ if(l.length) ok(await sb.from("marcacoes").insert(l)); },
+    async anexar(ep,tipo,f,mime,desc){ const id=crypto.randomUUID(), limpo=f.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w.\-]+/g,"_").slice(-80), caminho=`${ep.atleta_id}/${id}-${limpo}`;
+      ok(await sb.from("anexos").insert({id,episodio_id:ep.id,atleta_id:ep.atleta_id,tipo,nome:f.name.slice(0,150),descricao:desc||null,caminho,tamanho:f.size,mime,autor:user.id}));
+      const r=await sb.storage.from("fisio-anexos").upload(caminho,f,{contentType:mime,upsert:false}); if(r.error){ await sb.from("anexos").delete().eq("id",id); throw new Error("Falha no envio do ficheiro: "+r.error.message); } },
+    async urlAnexo(x){ const r=await sb.storage.from("fisio-anexos").createSignedUrl(x.caminho,120); if(r.error) throw r.error; return r.data.signedUrl; },
+    async apagarAnexo(x){ const r=await sb.storage.from("fisio-anexos").remove([x.caminho]); if(r.error) throw r.error; ok(await sb.from("anexos").delete().eq("id",x.id)); },
     async apagarPropostas(data){ const ids=S.marcacoes.filter(m=>m.proposta&&diaDe(m.inicio)===data).map(m=>m.id); if(ids.length) ok(await sb.from("marcacoes").delete().in("id",ids)); },
     async aprovarAgenda(data){ return ok(await sb.rpc("aprovar_agenda",{p_data:data,p_fisio:null})); },
     async cfgInserir(t,o){ ok(await sb.from(t).insert(o)); },
@@ -828,12 +844,13 @@ function historicoAtleta(a){
 }
 function cartaoEp(e){
   const ses = sesDe(e.id); const d = diasAus(e);
-  return `<div class="ep ${e.estado}"><header><div><b>${h(e.regiao)}${e.lado&&e.lado!=="na"?" "+h(LADO[e.lado].toLowerCase()):""}</b> — ${h(e.diagnostico||"sem diagnóstico")}${e.recidiva?" "+chip("pendente","Recidiva"):""}<br>
+  return `<div class="ep ${e.estado}"><header><div><b>${h(e.regiao)}${e.lado&&e.lado!=="na"?" "+h(LADO[e.lado].toLowerCase()):""}</b> — ${h(e.diagnostico||"sem diagnóstico")}${e.tipo_episodio&&e.tipo_episodio!=="nova"?" "+chip("pendente",e.tipo_episodio==="recidiva"?"Recidiva":"Exacerbação"):e.recidiva?" "+chip("pendente","Recidiva"):""}<br>
   <span class="small mute">${h(e.tecido||"")}${e.mecanismo?" · "+h(MEC[e.mecanismo]):""}${e.contexto?" · "+h(CTX[e.contexto]):""} · lesão ${fD(e.data_lesao)} · aberto ${fD(e.aberto_em)}</span></div>
   <div class="row" style="gap:4px">${e.estado==="ativo"?chip("f-"+e.fase,FASE[e.fase])+chip(e.disponibilidade,DISP[e.disponibilidade]):chip(e.alta_motivo&&e.alta_motivo!=="recuperado"?"sem_necessidade":"recusado",(ALTA_MOT[e.alta_motivo]||"Alta")+" "+fD(e.alta_em))}${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?chip("seg","Seguro: "+SEG[e.seguro_estado]):""}</div></header>
   ${e.tratamento_tipos?.length||e.tratamento_descricao?`<p class="small"><span class="mute">Tratamento:</span> ${h((e.tratamento_tipos||[]).join(", "))}${e.tratamento_descricao?` — ${h(e.tratamento_descricao)}`:""}</p>`:""}
   ${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?`<p class="small"><span class="mute">Seguro desportivo:</span> ${h(SEG[e.seguro_estado])}${e.seguro_data?` em ${fD(e.seguro_data)}`:""}${e.seguro_seguradora?` · ${h(e.seguro_seguradora)}`:""}${e.seguro_processo?` · processo ${h(e.seguro_processo)}`:""}</p>`:""}
   <p class="small">${e.estado==="ativo"?`${d} dias desde a lesão · regresso previsto ${fD(e.previsao_regresso)}`:`${d} dias de ausência · gravidade ${gravidade(d)}`} · ${ses.length} sessão(ões)${ses.length?` · dor: ${ses.slice().reverse().map(s=>s.dor??"–").join(" → ")}`:""}</p>
+  ${blocoAnexos(e)}
   ${e.estado==="ativo"?`<div class="row"><button class="btn s p" data-act="sessao" data-id="${h(e.id)}">Registar sessão</button><button class="btn s" data-act="editar-ep" data-id="${h(e.id)}">Estado e tratamento</button><button class="btn s" data-act="seguro" data-id="${h(e.id)}">Seguro desportivo</button><button class="btn s" data-act="alta" data-id="${h(e.id)}">Alta / fechar</button></div>`
    :`<p class="small"><span class="mute">Critérios de alta:</span> ${h(e.alta_criterios.join("; ")||"—")}${e.alta_notas?`<br><span class="mute">Notas:</span> ${h(e.alta_notas)}`:""}</p>`}
   ${ses.length?`<details ${e.estado==="ativo"?"open":""}><summary class="small" style="cursor:pointer;margin-top:8px">Histórico de sessões</summary><div class="tl">${ses.map(s=>`<div><b class="small">${fD(s.data)}</b> <span class="small mute">· ${h(nomeP(s.fisio_id))} · dor ${h(s.dor??"—")}/10${s.presenca==="atrasado_atendido"?" · chegou atrasado":""}</span> ${s.disponibilidade?chip(s.disponibilidade,DISP[s.disponibilidade]):""}
@@ -1104,6 +1121,10 @@ async function abrirLink(id){ const p=S.pedidos.find(x=>x.id===id); const a=A(p.
     <pre class="wa" id="watxt">${h(msg)}</pre>
     <div class="row"><a class="btn p" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${tel?"Enviar por WhatsApp para "+h(a.contacto_ee):"Abrir WhatsApp (escolher contacto)"}</a><button type="button" class="btn" data-act="copiar">Copiar mensagem</button></div>
     ${tel?"":`<p class="small warn" style="margin-top:10px">Este atleta não tem contacto registado. Registe-o em «Dados» na ficha do atleta para o envio ficar direto.</p>`}`, null); }
+const podeApagarAnx = x => clin() || (x.tipo==="seguro"&&x.autor===S.me.id);
+function listaAnexos(l){ return l.length?`<div>${l.map(x=>`<div class="anx-i"><span class="anx-ic">${x.mime==="application/pdf"?"PDF":"FOTO"}</span><div style="min-width:0;flex:1"><a data-act="abrir-anexo" data-id="${h(x.id)}" class="anx-n">${h(x.nome)}</a><div class="small mute">${h(TIPO_ANX[x.tipo])} · ${fTam(x.tamanho)} · ${fDc(x.criado_em.slice(0,10))} · ${h(nomeP(x.autor)||"")}${x.descricao?" · "+h(x.descricao):""}</div></div>${podeApagarAnx(x)?`<button type="button" class="btn s d" data-act="apagar-anexo" data-id="${h(x.id)}" aria-label="Apagar documento">Apagar</button>`:""}</div>`).join("")}</div>`:`<p class="small mute" style="margin:6px 0">Sem documentos.</p>`; }
+function blocoAnexos(e){ const l=(S.anexos||[]).filter(x=>x.episodio_id===e.id).sort((a,b)=>b.criado_em.localeCompare(a.criado_em));
+  return `<details class="anx-box"><summary class="small" style="cursor:pointer;margin-top:8px">📎 Documentos (${l.length})</summary>${listaAnexos(l)}<button type="button" class="btn s" data-act="anexar" data-id="${h(e.id)}" style="margin-top:6px">Anexar documento</button></details>`; }
 function avisoEpisodio(aid, epId, reg){ if(!aid) return ""; const outros=S.episodios.filter(x=>x.atleta_id===aid&&x.id!==epId);
   const ativo=outros.filter(x=>x.estado==="ativo"), mesmos=outros.filter(x=>x.estado==="alta"&&reg&&x.regiao===reg&&x.alta_em&&x.alta_em>=addD(hoje(),-365));
   const l=[]; if(ativo.length) l.push(`Já tem processo ativo (${ativo.map(x=>h(x.regiao)).join(", ")}). Se for a mesma queixa, registe no processo existente em vez de abrir outro.`);
@@ -1206,6 +1227,20 @@ document.addEventListener("click", async ev => {
   if (act==="importar") return formImportar();
   if (act==="editar-pedido") return formPedido(S.pedidos.find(p=>p.id===id));
   if (act==="triar") return formTriagem(id);
+  if (act==="anexar"){ fecharModal(); const s_=S.estado.find(x=>x.episodio_id===id); const ep=S.episodios.find(x=>x.id===id)||(s_?{id:s_.episodio_id,atleta_id:s_.atleta_id}:null); if(!ep) return toast("Processo não encontrado.");
+    const tipos=clin()?TIPO_ANX:{seguro:TIPO_ANX.seguro}, t0=b.dataset.t||(clin()?"exame":"seguro");
+    return modal(`Anexar documento — ${A(ep.atleta_id)?.nome||""}`, `<label>Tipo</label>${radios("tipo",tipos,t0)}
+      <label>Ficheiro <span class="mute small">(PDF ou fotografia, até 5 MB)</span></label><input type="file" name="ficheiro" accept="application/pdf,image/jpeg,image/png,image/heic,image/heif,image/webp,.heic,.heif">
+      <label>Descrição <span class="mute small">(facultativo)</span></label><input name="descricao" placeholder="${clin()?"ex.: ressonância magnética do joelho":"ex.: participação à seguradora"}">
+      <p class="small mute">${clin()?"Exames, relatórios e outros documentos clínicos só são visíveis aos fisioterapeutas. Os documentos do seguro são visíveis a quem gere o seguro deste atleta.":"Só documentos do seguro desportivo. Exames e relatórios clínicos são anexados pelos fisioterapeutas."}</p>`,
+      async()=>{ const f=document.querySelector("#mf [name=ficheiro]")?.files?.[0]; const o=fd(); if(!f) return toast("Escolha o ficheiro.");
+        if(f.size>5242880) return toast("O ficheiro tem mais de 5 MB. Reduza-o (ex.: fotografia com menor resolução) e tente de novo.");
+        const mime=f.type||(/\.pdf$/i.test(f.name)?"application/pdf":/\.hei[cf]$/i.test(f.name)?"image/heic":""); if(!ANX_MIME.includes(mime)) return toast("Formato não aceite: use PDF, JPG, PNG, HEIC ou WEBP.");
+        await run(()=>store.anexar(ep,o.tipo||t0,f,mime,o.descricao||""),"Documento anexado."); },"Anexar"); }
+  if (act==="abrir-anexo"){ const x=(S.anexos||[]).find(a=>a.id===id); if(!x) return; const w=store.demo?null:window.open("about:blank","_blank");
+    try { const u=await store.urlAnexo(x); if(w) w.location.href=u; else window.open(u,"_blank","noopener"); } catch(e){ if(w) w.close(); toast("Erro: "+e.message); } return; }
+  if (act==="apagar-anexo"){ const x=(S.anexos||[]).find(a=>a.id===id); if(!x) return; fecharModal();
+    return modal("Apagar documento", `<p>O documento <b>${h(x.nome)}</b> é apagado definitivamente, ficheiro incluído. Esta ação não pode ser desfeita.</p>`, async()=>{ await run(()=>store.apagarAnexo(x),"Documento apagado."); },"Apagar definitivamente"); }
   if (act==="rel-csv"){ const R_=window.__IND; if(!R_) return; const lin=[["Indicador","Valor"],...R_.IND,...R_.epi].map(([k,x])=>`"${String(k).replace(/"/g,'""')}";${x===null||x===undefined?"sem dados":String(x).replace(".",",")}`);
     const csv="\ufeffFSC Fisio — relatório desde "+R_.inicio+(R_.fm?" ("+MODS[R_.fm]+")":"")+"\n"+lin.join("\n"); const u=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})); const l=document.createElement("a"); l.href=u; l.download=`fsc-fisio-relatorio-${hoje()}.csv`; document.body.append(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); return toast("Relatório exportado (só indicadores agregados, sem nomes)."); }
   if (act==="mat-hist"){ const m=S.materiais.find(x=>x.id===id); const l=(S.movimentos||[]).filter(x=>x.material_id===id).sort((a,b)=>b.criado_em.localeCompare(a.criado_em));
@@ -1279,7 +1314,8 @@ document.addEventListener("click", async ev => {
     return modal(`Seguro desportivo — ${a.nome}`, `<label>Estado da participação</label>${radios("seguro_estado",SEG,e.seguro_estado||"nao_ativado")}
     <div class="f2"><div><label>Data da participação</label><input type="date" name="seguro_data" value="${h(e.seguro_data||"")}"></div><div><label>N.º de processo/sinistro</label><input name="seguro_processo" value="${h(e.seguro_processo||"")}"></div></div>
     <label>Seguradora</label><input name="seguro_seguradora" value="${h(e.seguro_seguradora||"")}">
-    ${clin()?`<label>Notas</label><textarea name="seguro_notas">${h(e.seguro_notas||"")}</textarea>`:""}`,
+    ${clin()?`<label>Notas</label><textarea name="seguro_notas">${h(e.seguro_notas||"")}</textarea>`:""}
+    <div class="rr-sec"><h4>📎 Documentos do seguro</h4>${listaAnexos((S.anexos||[]).filter(x=>x.tipo==="seguro"&&x.episodio_id===(e.id||e.episodio_id)))}<button type="button" class="btn s" data-act="anexar" data-id="${h(e.id||e.episodio_id)}" data-t="seguro" style="margin-top:6px">Anexar documento do seguro</button><p class="small mute" style="margin:6px 0 0">Guarde primeiro as alterações acima, se as fez.</p></div>`,
     async()=>{ const o=fd(); await run(()=>store.atualizarSeguro(id,{seguro_estado:o.seguro_estado,seguro_data:nul(o.seguro_data),seguro_seguradora:o.seguro_seguradora||null,seguro_processo:o.seguro_processo||null,seguro_notas:clin()?(o.seguro_notas||null):(e.seguro_notas??null)}),"Seguro atualizado."); }); }
   if (act==="whatsapp"){ const t=textoWhats(); return modal("Lista para WhatsApp", `<pre class="wa" id="watxt">${h(t)}</pre><button type="button" class="btn p" data-act="copiar">Copiar texto</button>`, null); }
   if (act==="copiar"){ const t=document.getElementById("watxt").textContent; try { await navigator.clipboard.writeText(t); toast("Copiado. Cole no WhatsApp."); } catch { const r=document.createRange(); r.selectNodeContents(document.getElementById("watxt")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Texto selecionado: use Copiar."); } return; }

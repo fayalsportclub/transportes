@@ -36,7 +36,7 @@ jobs:
           falha(){ echo "::error title=$1::$2"; FALHAS=$((FALHAS+1)); }
 
           # 1. Leitura de tabelas sem sessão: tem de dar erro ou lista vazia.
-          for T in perfis atletas fichas_clinicas pedidos episodios sessoes disponibilidade_log auditoria marcacoes materiais encomendas encomenda_itens equipas diretor_equipas triagem_notas horarios_fisio agenda_excecoes treinos agenda_config notificacoes movimentos_material; do
+          for T in perfis atletas fichas_clinicas pedidos episodios sessoes disponibilidade_log auditoria marcacoes materiais encomendas encomenda_itens equipas diretor_equipas triagem_notas horarios_fisio agenda_excecoes treinos agenda_config notificacoes movimentos_material anexos; do
             CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" "$U/rest/v1/$T?select=*&limit=5" -H "apikey: $KEY" -H "Accept-Profile: fisio")
             N=$(jq 'if type=="array" then length else 0 end' /tmp/r.json 2>/dev/null || echo 0)
             echo "fisio.$T -> HTTP $CODE, linhas visíveis: $N"
@@ -71,7 +71,14 @@ jobs:
           case "$C2" in 401|403) ;; *) falha "fisio-admin" "não recusou pedido sem sessão ($C2)";; esac
           case "$C3" in 401|403) ;; *) falha "fisio-admin" "aceitou a chave pública como sessão ($C3)";; esac
 
-          # 4. Registo público de contas: tem de estar desligado.
+          # 4. Documentos anexados: o bucket é privado (sem acesso público nem listagem anónima)
+          C4=$(curl -s -o /dev/null -w "%{http_code}" "$U/storage/v1/object/public/fisio-anexos/teste.pdf")
+          L4=$(curl -s -X POST "$U/storage/v1/object/list/fisio-anexos" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"prefix":"","limit":10}' | jq 'if type=="array" then length else 0 end' 2>/dev/null || echo 0)
+          echo "anexos: acesso público -> $C4; listagem anónima -> $L4 entradas"
+          case "$C4" in 200) falha "Anexos" "bucket com acesso público";; esac
+          [ "$L4" -gt 0 ] && falha "Anexos" "listagem anónima devolve $L4 entradas"
+
+          # 5. Registo público de contas: tem de estar desligado.
           SIGNUP=$(curl -sf -H "$H" "$API/config/auth" | jq -r '.disable_signup')
           echo "Registo público desligado: $SIGNUP"
           [ "$SIGNUP" = "true" ] || falha "Auth" "registo público de contas está ligado"
