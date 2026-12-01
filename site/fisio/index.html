@@ -150,6 +150,7 @@ const TRI = {info:"Pedir informação adicional",aval_focalizada:"Avaliação pr
 const TRI_DIR = {info:"Pedido de informação",aval_focalizada:"Triado — aguarda avaliação",aval_complexa:"Triado — aguarda avaliação",continuidade:"Triado — aguarda atendimento",reavaliacao:"Aguarda reavaliação",monitorizacao:"Em monitorização",exercicio:"Exercício autónomo",referenciacao:"Encaminhado para avaliação médica"};
 const TRI_DUR = {aval_focalizada:15,aval_complexa:30,continuidade:15,reavaliacao:10};
 const FILA_TRI = ["continuidade","reavaliacao","aval_focalizada","aval_complexa"];
+const CONF = {mantem:"Mantém necessidade de avaliação",melhorar:"Está a melhorar",sem_queixas:"Já não apresenta queixas",indisponivel:"Está indisponível para atendimento",aguarda:"Aguarda confirmação"};
 const ALTA_MOT = {recuperado:"Recuperado / apto",sem_necessidade:"Deixou de precisar",encaminhado_externo:"Encaminhado para fora do clube",abandonou:"Abandonou o tratamento"};
 const MARC = {marcada:"Marcada",compareceu:"Compareceu",atrasado_atendido:"Atrasado — atendido",atrasado_nao_atendido:"Atrasado — não atendido",faltou:"Faltou",cancelada:"Cancelada"};
 const MARC_CLS = {marcada:"pendente",compareceu:"apto",atrasado_atendido:"condicionado",atrasado_nao_atendido:"indisponivel",faltou:"indisponivel",cancelada:"recusado"};
@@ -301,6 +302,9 @@ function DemoStore(){
     async triarPedido(id,t){ req(clin()); const p=D.pedidos.find(x=>x.id===id); Object.assign(p,{triagem:t.decisao,triado_em:new Date().toISOString(),triado_por:meId,prioridade:t.prioridade,prioridade_fundamento:t.fundamento||null,duracao_prevista:t.duracao,fisio_responsavel:t.fisio,data_prevista_de:t.de,data_prevista_ate:t.ate});
       if(t.decisao==="info") Object.assign(p,{info_pedida:t.info,info_pedida_em:new Date().toISOString()}); if(t.notas){ D.notasTri=(D.notasTri||[]).filter(n=>n.pedido_id!==id); D.notasTri.push({pedido_id:id,notas:t.notas}); } },
     async responderInfo(id,t){ const p=D.pedidos.find(x=>x.id===id); req(ve(D.atletas.find(a=>a.id===p.atleta_id))); req(p.triagem==="info"); Object.assign(p,{info_resposta:t,info_respondida_em:new Date().toISOString(),triagem:null}); },
+    async confirmarPedido(id,o,n){ const p=D.pedidos.find(x=>x.id===id); req(ve(D.atletas.find(a=>a.id===p.atleta_id))&&p.estado==="pendente"); const ag=new Date().toISOString();
+      Object.assign(p,{confirmacao:o,confirmacao_nota:n||null,confirmado_em:ag,confirmado_por:meId}); if(o==="sem_queixas") Object.assign(p,{estado:"sem_necessidade",fecho_tipo:"resolucao_comunicada",resposta:"Resolução comunicada: já não apresenta queixas"+(n?" — "+n:""),respondido_por:meId,respondido_em:ag}); },
+    async pedirConfirmacao(d){ req(clin()); const lim=Date.now()-d*864e5; let n=0; D.pedidos.forEach(p=>{ if(p.estado==="pendente"&&new Date(p.confirmado_em||p.criado_em)<lim){ p.confirmacao_pedida_em=new Date().toISOString(); n++; } }); return n; },
     async fecharPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"sem_necessidade",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
     async recusarPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"recusado",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
     async aceitarPedido(id,ep,txt){ req(clin()); const p=D.pedidos.find(x=>x.id===id); const e=abrir(p.atleta_id,ep,id); Object.assign(p,{estado:"aceite",episodio_id:e,resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); return e; },
@@ -357,6 +361,8 @@ function SupaStore(sb){
     async fecharPedido(id,t){ ok(await sb.rpc("fechar_pedido",{p_pedido:id,p_motivo:t})); },
     async triarPedido(id,t){ ok(await sb.rpc("triar_pedido",{p_pedido:id,p_decisao:t.decisao,p_prioridade:t.prioridade,p_fundamento:t.fundamento,p_duracao:t.duracao,p_fisio:t.fisio,p_de:t.de,p_ate:t.ate,p_info:t.info,p_notas:t.notas})); },
     async responderInfo(id,t){ ok(await sb.rpc("responder_info",{p_pedido:id,p_texto:t})); },
+    async confirmarPedido(id,o,n){ ok(await sb.rpc("confirmar_pedido",{p_pedido:id,p_opcao:o,p_nota:n})); },
+    async pedirConfirmacao(d){ return ok(await sb.rpc("pedir_confirmacao",{p_dias:d})); },
     async aceitarPedido(id,ep,t){ return ok(await sb.rpc("aceitar_pedido",{p_pedido:id,p_episodio:ep,p_resposta:t})); },
     async abrirEpisodio(a,ep){ return ok(await sb.rpc("abrir_episodio",{p_atleta:a,p_dados:ep})); },
     async atualizarEpisodio(id,patch){ ok(await sb.from("episodios").update(patch).eq("id",id)); },
@@ -416,6 +422,7 @@ const nomeP = id => P(id)?.nome || "—";
 const epsDe = id => S.episodios.filter(e=>e.atleta_id===id).sort((a,b)=>b.aberto_em.localeCompare(a.aberto_em));
 const sesDe = id => S.sessoes.filter(s=>s.episodio_id===id).sort((a,b)=>b.data.localeCompare(a.data));
 const estadoDe = id => { const e = S.estado.find(x=>x.atleta_id===id); return e ? e.disponibilidade : null; };
+const precisaConf = p => p.estado==="pendente" && !!p.confirmacao_pedida_em && (!p.confirmado_em || p.confirmado_em < p.confirmacao_pedida_em);
 const diasEsp = p => Math.max(0,Math.floor((Date.now()-new Date(p.criado_em))/864e5));
 const notaTri = id => (S.notasTri||[]).find(n=>n.pedido_id===id)?.notas||"";
 // Ordem da lista de espera presencial: continuidade > reavaliações no prazo > prioridade clínica > data de entrada
@@ -531,18 +538,23 @@ function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id 
 
 V.pedidos = () => {
   const pd = p => p.estado==="pendente", tri = k => p => pd(p)&&p.triagem===k;
-  const LISTAS = [["triar","Por triar",p=>pd(p)&&!p.triagem],["info","A aguardar informação",tri("info")],["presencial","Avaliação presencial",p=>pd(p)&&["aval_focalizada","aval_complexa"].includes(p.triagem)],
+  const LISTAS = [["triar","Por triar",p=>pd(p)&&!p.triagem],["info","A aguardar informação",tri("info")],["confirmar","A confirmar",precisaConf],["presencial","Avaliação presencial",p=>pd(p)&&["aval_focalizada","aval_complexa"].includes(p.triagem)],
     ["continuidade","Continuidade",tri("continuidade")],["reavaliacao","Reavaliações",tri("reavaliacao")],["monitorizacao","Monitorização",tri("monitorizacao")],["exercicio","Exercício autónomo",tri("exercicio")],["referenciacao","Referenciados",tri("referenciacao")],
     ["aceite","Em tratamento",p=>p.estado==="aceite"],["recusado","Encerrados",p=>p.estado==="recusado"],["sem_necessidade","Já não precisam",p=>p.estado==="sem_necessidade"],["todos","Todos",()=>true]];
   if (!LISTAS.some(x=>x[0]===F.pedidos)) F.pedidos="triar";
   const tabs = LISTAS.map(x=>[x[0],x[1]]), filtro = LISTAS.find(x=>x[0]===F.pedidos)[2], naFila = ["presencial","continuidade","reavaliacao"].includes(F.pedidos), emEspera = !["aceite","recusado","sem_necessidade","todos"].includes(F.pedidos);
   const FE = filaEspera(); const fm = F.pedMod||"";
   const l = S.pedidos.filter(p=>filtro(p)&&(!fm||(A(p.atleta_id)?.modalidade||"_")===fm)).sort((a,b)=>naFila?((A(a.atleta_id)?.modalidade||"_").localeCompare(A(b.atleta_id)?.modalidade||"_")||(FE.pos[a.id]?.n||0)-(FE.pos[b.id]?.n||0)):emEspera?a.criado_em.localeCompare(b.criado_em):b.criado_em.localeCompare(a.criado_em));
-  return `<div class="top"><div><h1>Pedidos de fisioterapia</h1><p>${clin()?"Pedidos feitos pelos diretores, pela gestão ou pelos fisioterapeutas.":"Pedidos dos atletas dos seus escalões."}</p></div><div class="row">${clin()?`<button class="btn" data-act="importar">Importar lista</button>`:""}<button class="btn p" data-act="novo-pedido">Novo pedido</button></div></div>
+  return `<div class="top"><div><h1>Pedidos de fisioterapia</h1><p>${clin()?"Pedidos feitos pelos diretores, pela gestão ou pelos fisioterapeutas.":"Pedidos dos atletas dos seus escalões."}</p></div><div class="row">${clin()?`<button class="btn" data-act="pedir-conf">Pedir confirmação</button><button class="btn" data-act="importar">Importar lista</button>`:""}<button class="btn p" data-act="novo-pedido">Novo pedido</button></div></div>
+  ${!clin()&&S.pedidos.some(precisaConf)?`<div class="card" style="border-left:4px solid var(--gold,#e0b000)"><b>${S.pedidos.filter(precisaConf).length} pedido(s) precisam de atualização.</b> <span class="small mute">Diga se o atleta ainda precisa de fisioterapia — use «Atualizar estado» em cada pedido.</span> <button class="btn s" data-f="pedidos" data-v="confirmar">Ver</button></div>`:""}
   <div class="tabs">${tabs.map(([k,t])=>`<button class="${F.pedidos===k?"on":""}" data-f="pedidos" data-v="${k}">${t} (${S.pedidos.filter(LISTAS.find(x=>x[0]===k)[2]).length})</button>`).join("")}</div>
   ${naFila?`<div class="card"><h3>Lista de espera presencial por modalidade</h3><div class="tabs" style="margin:0">${[["","Todas",Object.values(FE.grupos).reduce((a,b)=>a+b,0)],...Object.keys(MODS).map(m=>[m,MODS[m],FE.grupos[m]||0]),...(FE.grupos._?[["_","Modalidade por confirmar",FE.grupos._]]:[])].map(([k,t,n])=>`<button class="${fm===k?"on":""}" data-f="pedMod" data-v="${k}">${t}: <b>${n}</b></button>`).join("")}</div><p class="small mute" style="margin:8px 0 0">Ordem: tratamentos de continuidade, reavaliações dentro do prazo, prioridade clínica (definida pelo fisioterapeuta) e depois a data de entrada. Pedidos de avaliação célere não mudam a posição; os filtros não alteram a numeração.</p></div>`:""}
   ${l.length?l.map(p=>cartaoPedido(p,FE)).join(""):`<div class="card empty">Sem pedidos.</div>`}`;
 };
+function textoConfirmacao(n){ const l=S.pedidos.filter(precisaConf); const g={};
+  l.forEach(p=>{ const a=A(p.atleta_id); const k=tag(a)||"Sem equipa"; (g[k]=g[k]||[]).push(a?.nome||"?"); });
+  const t=`FISIOTERAPIA — CONFIRMAÇÃO DE PEDIDOS\n\nAtualizem na plataforma se estes atletas ainda precisam de fisioterapia:\n\n${Object.keys(g).sort().map(k=>`${k}\n${g[k].map(x=>"- "+x).join("\n")}`).join("\n\n")}\n\n${location.origin+location.pathname}`;
+  modal(`Confirmação pedida (${n})`, `<p class="small mute">Sem dados clínicos: só nomes e equipas. Copie e envie no grupo dos diretores.</p><textarea id="txtConf" rows="12" style="font-family:inherit">${h(t)}</textarea><div class="row" style="margin-top:8px"><button type="button" class="btn p" data-act="copiar-conf">Copiar texto</button></div>`, null); }
 function formTriagem(id){ const p=S.pedidos.find(x=>x.id===id); if(!p) return; const a=A(p.atleta_id);
   const falta=[["data_inicio","data de início"],["dor","dor"],["capacidade","capacidade funcional"],["evolucao","evolução"],["contexto","contexto"]].filter(([k])=>p[k]==null||p[k]==="").map(x=>x[1]);
   const eps=S.episodios.filter(e=>e.atleta_id===p.atleta_id), ativos=eps.filter(e=>e.estado==="ativo"), outros=S.pedidos.filter(x=>x.atleta_id===p.atleta_id&&x.id!==p.id);
@@ -553,6 +565,7 @@ function formTriagem(id){ const p=S.pedidos.find(x=>x.id===id); if(!p) return; c
     <b>${h(tag(a))}</b> · <b>${diasEsp(p)} ${diasEsp(p)===1?"dia":"dias"} em espera</b> (entrada ${fD(p.criado_em.slice(0,10))})${porTriar>1?` · ${porTriar} por triar`:""}<br>
     ${h(p.localizacao)}${p.data_inicio?" · desde "+fD(p.data_inicio):""} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"capacidade ?")} · ${h(EVO[p.evolucao]||"evolução ?")}${p.contexto?" · "+h(CTX[p.contexto]):""}
     ${p.como_surgiu?`<br><span class="mute">Como surgiu:</span> ${h(p.como_surgiu)}`:""}${p.observacoes?`<br><span class="mute">Observações:</span> ${h(p.observacoes)}`:""}${p.info_resposta?`<br><span class="mute">Resposta do diretor:</span> ${h(p.info_resposta)}`:""}
+    <br><span class="mute">Última confirmação do diretor:</span> ${p.confirmado_em?`${h(CONF[p.confirmacao]||"")} (${fD(p.confirmado_em.slice(0,10))})${p.confirmacao_nota?" — "+h(p.confirmacao_nota):""}`:"nenhuma desde a entrada"}
     ${p.pedido_celere?`<br>Avaliação célere pedida${p.proximo_compromisso?" — "+h(p.proximo_compromisso):""} <span class="mute">(não altera a posição)</span>`:""}
     ${falta.length?`<br><b style="color:var(--red)">Informação em falta:</b> ${h(falta.join(", "))}`:""}
     <br>${ativos.length?`<b style="color:var(--red)">Processo clínico ativo:</b> ${ativos.map(e=>h(e.regiao||"—")).join(", ")} · `:""}<span class="mute">Histórico:</span> ${eps.length} processo(s), ${outros.length} outro(s) pedido(s)${ult?` · último processo: ${h(ult.regiao||"—")} (${fD(String(ult.aberto_em).slice(0,10))})`:""}
@@ -580,7 +593,7 @@ function estadoLink(p){
 const telWa = t => { let d=String(t||"").replace(/\D/g,""); if(d.length===9) d="351"+d; return d.length>=11?d:""; };
 function cartaoPedido(p,FE){ const a=A(p.atleta_id);
   const linha = (k,v) => v===undefined||v===null||v==="" ? "" : `<div><span class="mute small">${k}</span><br>${h(v)}</div>`;
-  return `<div class="card"><h3><span>${nomeAt(a)} <span class="mute small">${h(tag(a))}</span></span><span class="row">${p.estado==="pendente"&&FE?posChip(FE,p):""}${p.estado==="pendente"?chip("",diasEsp(p)+(diasEsp(p)===1?" dia":" dias")+" em espera"):""}${p.estado==="pendente"?(p.triagem?chip("f-tratamento",clin()?TRI[p.triagem]:TRI_DIR[p.triagem]):chip("pendente","Por triar")):""}${p.estado==="pendente"&&(p.dor==null||!p.capacidade||!p.evolucao)?chip("upd","Dados por completar"):""}${estadoLink(p)}${p.prioridade==="urgente"?chip("urgente","Prioritário"):""}${p.pedido_celere?chip("","Avaliação célere pedida"):""}${chip(p.estado,PED_EST[p.estado])}</span></h3>
+  return `<div class="card"><h3><span>${nomeAt(a)} <span class="mute small">${h(tag(a))}</span></span><span class="row">${p.estado==="pendente"&&FE?posChip(FE,p):""}${p.estado==="pendente"?chip("",diasEsp(p)+(diasEsp(p)===1?" dia":" dias")+" em espera"):""}${p.estado==="pendente"?(p.triagem?chip("f-tratamento",clin()?TRI[p.triagem]:TRI_DIR[p.triagem]):chip("pendente","Por triar")):""}${p.estado==="pendente"&&(p.dor==null||!p.capacidade||!p.evolucao)?chip("upd","Dados por completar"):""}${estadoLink(p)}${p.prioridade==="urgente"?chip("urgente","Prioritário"):""}${p.pedido_celere?chip("","Avaliação célere pedida"):""}${precisaConf(p)?chip("upd","Confirmação pedida"):""}${chip(p.estado,p.fecho_tipo==="resolucao_comunicada"?"Resolução comunicada":PED_EST[p.estado])}</span></h3>
   <div class="grid g3 small">${linha("Localização da queixa",p.localizacao)}${linha("Data de início",fD(p.data_inicio))}${linha("Contexto",CTX[p.contexto])}
   ${linha("Como aconteceu",MEC_P[p.mecanismo])}${linha("Dor (0–10)",p.dor)}${linha("Edema/inchaço",p.edema==null?"":p.edema?"Sim":"Não")}${linha("Nódoa negra",p.equimose==null?"":p.equimose?"Sim":"Não")}${linha("Dificuldade em apoiar/andar",p.apoio_dificuldade==null?"":p.apoio_dificuldade?"Sim":"Não")}${linha("Limitação do movimento",p.limitacao)}
   ${linha("Capacidade funcional",CAP[p.capacidade])}${linha("Evolução",EVO[p.evolucao])}${linha("Avaliação/tratamento anterior",p.avaliado_antes?("Sim — "+(p.tratamento_previo||"")):p.avaliado_antes===false?"Não":"")}</div>
@@ -589,10 +602,11 @@ function cartaoPedido(p,FE){ const a=A(p.atleta_id);
   ${p.info_resposta?`<p class="small"><span class="mute">Resposta à informação pedida${p.info_respondida_em?" ("+fD(p.info_respondida_em.slice(0,10))+")":""}:</span> ${h(p.info_resposta)}</p>`:""}
   ${clin()&&p.triado_em?`<p class="small"><span class="mute">Triagem:</span> ${h(TRI[p.triagem]||"—")} · ${fD(p.triado_em.slice(0,10))} por ${h(nomeP(p.triado_por))}${p.duracao_prevista?` · ${h(p.duracao_prevista)} min`:""}${p.fisio_responsavel?` · ${h(nomeP(p.fisio_responsavel))}`:""}${p.data_prevista_de?` · previsto ${fD(p.data_prevista_de)}${p.data_prevista_ate?" a "+fD(p.data_prevista_ate):""}`:""}${p.prioridade_fundamento?`<br><span class="mute">Fundamentação da prioridade:</span> ${h(p.prioridade_fundamento)}`:""}</p>`:""}
   ${clin()&&notaTri(p.id)?`<p class="small" style="background:#f1eefb;border-radius:8px;padding:8px 10px">🔒 <span class="mute">Nota clínica confidencial:</span> ${h(notaTri(p.id))}</p>`:""}
+  ${p.confirmado_em?`<p class="small"><span class="mute">Última confirmação (${fD(p.confirmado_em.slice(0,10))}, ${h(nomeP(p.confirmado_por))}):</span> ${h(CONF[p.confirmacao]||"")}${p.confirmacao_nota?" — "+h(p.confirmacao_nota):""}</p>`:""}
   <p class="small mute">Pedido por ${h(nomeP(p.criado_por))} em ${fD(p.criado_em.slice(0,10))}${p.respondido_em?` · respondido por ${h(nomeP(p.respondido_por))} em ${fD(p.respondido_em.slice(0,10))}`:""}</p>
   ${p.resposta?`<p class="warn">${h(p.resposta)}</p>`:""}
   ${p.estado==="pendente"&&clin()?`<div class="row"><button class="btn p" data-act="triar" data-id="${h(p.id)}">${p.triagem?"Rever triagem":"Triar pedido"}</button><button class="btn" data-act="aceitar" data-id="${h(p.id)}">Abrir processo clínico</button><button class="btn" data-act="recusar" data-id="${h(p.id)}">Encerrar pedido</button><button class="btn" data-act="sem-nec" data-id="${h(p.id)}">Já não precisa</button><button class="btn" data-act="editar-pedido" data-id="${h(p.id)}">Completar dados</button><button class="btn" data-act="link-pedido" data-id="${h(p.id)}">${p.form_enviado_em&&!p.form_preenchido_em?"Reenviar formulário ao atleta":"Enviar formulário ao atleta"}</button></div>`:""}
-  ${p.estado==="pendente"&&!clin()?`<div class="row">${p.criado_por===S.me.id?`<button class="btn s" data-act="editar-pedido" data-id="${h(p.id)}">Editar pedido</button>`:""}<button class="btn s" data-act="link-pedido" data-id="${h(p.id)}">Enviar formulário ao atleta</button></div>`:""}
+  ${p.estado==="pendente"&&!clin()?`<div class="row"><button class="btn s ${precisaConf(p)?"p":""}" data-act="confirmar" data-id="${h(p.id)}">Atualizar estado</button>${p.criado_por===S.me.id?`<button class="btn s" data-act="editar-pedido" data-id="${h(p.id)}">Editar pedido</button>`:""}<button class="btn s" data-act="link-pedido" data-id="${h(p.id)}">Enviar formulário ao atleta</button></div>`:""}
   ${p.episodio_id&&clin()?`<button class="btn s" data-atleta="${h(p.atleta_id)}">Ver processo clínico</button>`:""}</div>`; }
 
 V.agenda = () => {
@@ -964,6 +978,15 @@ document.addEventListener("click", async ev => {
   if (act==="importar") return formImportar();
   if (act==="editar-pedido") return formPedido(S.pedidos.find(p=>p.id===id));
   if (act==="triar") return formTriagem(id);
+  if (act==="confirmar"){ const p=S.pedidos.find(x=>x.id===id); return modal(`Atualizar estado — ${A(p.atleta_id).nome}`, `<p class="small mute">${h(p.localizacao)} · pedido de ${fD(p.criado_em.slice(0,10))}</p>
+    <label>Situação atual do atleta</label>${radios("opcao",CONF,"")}<label>Nota <span class="mute small">(facultativo)</span></label><input name="nota" placeholder="ex.: já treina sem dor desde sábado">
+    <p class="small mute">«Já não apresenta queixas» fecha o pedido como resolução comunicada por si — não é uma alta clínica. As outras opções mantêm o atleta na lista com a data de entrada original.</p>`,
+    async()=>{const o=fd(); if(!o.opcao) return toast("Escolha a situação."); await run(()=>store.confirmarPedido(id,o.opcao,o.nota||""),o.opcao==="sem_queixas"?"Pedido fechado: resolução comunicada.":"Estado atualizado.");},"Guardar"); }
+  if (act==="pedir-conf"){ const pend=S.pedidos.filter(p=>p.estado==="pendente"); const elig=d=>pend.filter(p=>new Date(p.confirmado_em||p.criado_em) < new Date(Date.now()-d*864e5)).length;
+    return modal("Pedir confirmação aos diretores", `<p class="small">Os diretores veem um aviso na plataforma e atualizam cada pedido. Nada é fechado por falta de resposta.</p>
+    <label>Pedidos sem confirmação há mais de</label>${radios("dias",{0:`qualquer tempo (${elig(0)})`,7:`7 dias (${elig(7)})`,14:`14 dias (${elig(14)})`},"7")}`,
+    async()=>{const o=fd(); const d=+(o.dias||7); let n=0; await run(async()=>{ n=await store.pedirConfirmacao(d); },null); if(!document.getElementById("ov")) textoConfirmacao(n); },"Pedir confirmação"); }
+  if (act==="copiar-conf"){ const t=document.getElementById("txtConf").value; try{ await navigator.clipboard.writeText(t); toast("Texto copiado — cole no WhatsApp."); }catch{ document.getElementById("txtConf").select(); toast("Texto selecionado: use Copiar."); } return; }
   if (act==="resp-info"){ const p=S.pedidos.find(x=>x.id===id); return modal(`Responder — ${A(p.atleta_id).nome}`, `<p class="small"><b>O fisioterapeuta pergunta:</b> ${h(p.info_pedida||"")}</p><label>Resposta</label><textarea name="texto" required></textarea><p class="small mute">O pedido volta à lista «Por triar», mantendo a data de entrada original.</p>`,
     async()=>{const o=fd(); if(!o.texto) return toast("Escreva a resposta."); await run(()=>store.responderInfo(id,o.texto),"Resposta enviada ao fisioterapeuta.");},"Enviar resposta"); }
   if (act==="aceitar"){ const p=S.pedidos.find(x=>x.id===id); return modal(`Aceitar pedido — ${A(p.atleta_id).nome}`, `<p class="small mute">Queixa: ${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</p>${camposEp({},p)}
