@@ -1,0 +1,79 @@
+name: Auditoria de segurança FSC Fisio
+
+# Testes de acesso indevido sem sessão (como qualquer pessoa na internet).
+# Os registos deste repositório são PÚBLICOS: só se imprimem códigos HTTP e
+# contagens, nunca conteúdo. Corre ao alterar este ficheiro e todas as semanas.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/auditoria.yml']
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auditoria:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Região, plano e testes sem sessão
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -u
+          API="https://api.supabase.com/v1/projects/$REF"
+          H="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          REG=$(curl -sf -H "$H" "$API" | jq -r '.region // "?"')
+          EST=$(curl -sf -H "$H" "$API" | jq -r '.status // "?"')
+          echo "::notice title=Região do projeto::$REG (estado: $EST)"
+          case "$REG" in eu-*) ;; *) echo "::error title=RGPD::Região fora da UE: $REG";; esac
+          KEY=$(curl -sf -H "$H" "$API/api-keys?reveal=true" | jq -r '([.[]|select(.name=="anon")][0].api_key) // ([.[]|select(.type=="publishable")][0].api_key)')
+          U="https://$REF.supabase.co"
+          FALHAS=0
+          falha(){ echo "::error title=$1::$2"; FALHAS=$((FALHAS+1)); }
+
+          # 1. Leitura de tabelas sem sessão: tem de dar erro ou lista vazia.
+          for T in perfis atletas fichas_clinicas pedidos episodios sessoes disponibilidade_log auditoria marcacoes materiais encomendas encomenda_itens; do
+            CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" "$U/rest/v1/$T?select=*&limit=5" -H "apikey: $KEY" -H "Accept-Profile: fisio")
+            N=$(jq 'if type=="array" then length else 0 end' /tmp/r.json 2>/dev/null || echo 0)
+            echo "fisio.$T -> HTTP $CODE, linhas visíveis: $N"
+            [ "$N" -gt 0 ] && falha "fisio.$T" "visível sem sessão ($N linhas)"
+          done
+          for T in profiles; do
+            CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" "$U/rest/v1/$T?select=*&limit=5" -H "apikey: $KEY")
+            N=$(jq 'if type=="array" then length else 0 end' /tmp/r.json 2>/dev/null || echo 0)
+            echo "public.$T -> HTTP $CODE, linhas visíveis: $N"
+            [ "$N" -gt 0 ] && falha "public.$T" "visível sem sessão ($N linhas)"
+          done
+
+          # 2. Funções sem sessão: só as do formulário público podem responder,
+          #    e com um código inventado não podem devolver dados.
+          for F in estado_atletas meu_papel meus_escaloes e_clinico diretor_ve pode_encomendas; do
+            CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" -X POST "$U/rest/v1/rpc/$F" -H "apikey: $KEY" -H "Content-Profile: fisio" -H "Content-Type: application/json" -d '{}')
+            N=$(jq 'if type=="array" then length elif type=="object" and has("code") then 0 elif .==null or .==false or .=="" then 0 else 1 end' /tmp/r.json 2>/dev/null || echo 0)
+            echo "rpc $F -> HTTP $CODE, dados: $N"
+            [ "$N" -gt 0 ] && falha "rpc $F" "devolve dados sem sessão"
+          done
+          CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" -X POST "$U/rest/v1/rpc/formulario_publico" -H "apikey: $KEY" -H "Content-Profile: fisio" -H "Content-Type: application/json" -d '{"p_token":"00000000-0000-0000-0000-000000000000"}')
+          N=$(jq 'if type=="object" and has("code") then 0 elif .==null then 0 else 1 end' /tmp/r.json 2>/dev/null || echo 0)
+          echo "rpc formulario_publico (código falso) -> HTTP $CODE, dados: $N"
+          [ "$N" -gt 0 ] && falha "formulario_publico" "responde a código inventado"
+
+          # 3. Funções de servidor sem credenciais: têm de recusar (401/403).
+          C1=$(curl -s -o /dev/null -w "%{http_code}" "$U/functions/v1/fsc-api/atletas")
+          C2=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$U/functions/v1/fisio-admin" -H "Content-Type: application/json" -d '{"acao":"listar"}')
+          C3=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$U/functions/v1/fisio-admin" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"acao":"listar"}')
+          echo "fsc-api sem chave -> $C1; fisio-admin sem sessão -> $C2; fisio-admin com chave pública -> $C3"
+          case "$C1" in 401|403) ;; *) falha "fsc-api" "não recusou pedido sem chave ($C1)";; esac
+          case "$C2" in 401|403) ;; *) falha "fisio-admin" "não recusou pedido sem sessão ($C2)";; esac
+          case "$C3" in 401|403) ;; *) falha "fisio-admin" "aceitou a chave pública como sessão ($C3)";; esac
+
+          # 4. Registo público de contas: tem de estar desligado.
+          SIGNUP=$(curl -sf -H "$H" "$API/config/auth" | jq -r '.disable_signup')
+          echo "Registo público desligado: $SIGNUP"
+          [ "$SIGNUP" = "true" ] || falha "Auth" "registo público de contas está ligado"
+
+          if [ "$FALHAS" -eq 0 ]; then echo "::notice title=Auditoria::Sem acessos indevidos detetados sem sessão"; else exit 1; fi
