@@ -36,7 +36,7 @@ jobs:
           falha(){ echo "::error title=$1::$2"; FALHAS=$((FALHAS+1)); }
 
           # 1. Leitura de tabelas sem sessão: tem de dar erro ou lista vazia.
-          for T in perfis atletas fichas_clinicas pedidos episodios sessoes disponibilidade_log auditoria marcacoes materiais encomendas encomenda_itens equipas diretor_equipas; do
+          for T in perfis atletas fichas_clinicas pedidos episodios sessoes disponibilidade_log auditoria marcacoes materiais encomendas encomenda_itens equipas diretor_equipas triagem_notas; do
             CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" "$U/rest/v1/$T?select=*&limit=5" -H "apikey: $KEY" -H "Accept-Profile: fisio")
             N=$(jq 'if type=="array" then length else 0 end' /tmp/r.json 2>/dev/null || echo 0)
             echo "fisio.$T -> HTTP $CODE, linhas visíveis: $N"
