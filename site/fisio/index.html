@@ -280,6 +280,7 @@ function DemoStore(){
         episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:(c||me().gere_encomendas)?D.materiais:[],encomendas:(c||me().gere_encomendas)?D.encomendas:[],itens:(c||me().gere_encomendas)?D.itens:[]};
     },
     async criarPedido(p){ const a=D.atletas.find(x=>x.id===p.atleta_id); req(a&&ve(a)); D.pedidos.push({id:uid(),criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...p}); },
+    async criarAtleta(n){ const a={id:uid(),nome:n.nome.trim().replace(/\s+/g," "),modalidade:n.modalidade||null,escalao:n.escalao||"Por confirmar",contacto_ee:n.contacto||"",ativo:true}; req(clin()||(a.modalidade&&ve(a))); D.atletas.push(a); S.atletas=D.atletas.filter(x=>clin()||ve(x)); return a.id; },
     async linkPedido(id){ const p=D.pedidos.find(x=>x.id===id); const a=D.atletas.find(x=>x.id===p.atleta_id); req(ve(a)); Object.assign(p,{form_token:uid(),form_expira:new Date(Date.now()+48*36e5).toISOString(),form_enviado_em:new Date().toISOString(),form_preenchido_em:null}); return "demo-"+p.form_token; },
     async fecharPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"sem_necessidade",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
     async recusarPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"recusado",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
@@ -330,6 +331,7 @@ function SupaStore(sb){
     },
     async criarPedido(p){ ok(await sb.from("pedidos").insert(p)); },
     async recusarPedido(id,t){ ok(await sb.rpc("recusar_pedido",{p_pedido:id,p_resposta:t})); },
+    async criarAtleta(n){ const id = ok(await sb.rpc("criar_atleta",{p_nome:n.nome,p_modalidade:n.modalidade||null,p_escalao:n.escalao||null,p_contacto:n.contacto||null})); S.atletas.push({id,nome:n.nome,modalidade:n.modalidade||null,escalao:n.escalao||"Por confirmar"}); return id; },
     async linkPedido(id){ return ok(await sb.rpc("gerar_link_pedido",{p_pedido:id})); },
     async fecharPedido(id,t){ ok(await sb.rpc("fechar_pedido",{p_pedido:id,p_motivo:t})); },
     async aceitarPedido(id,ep,t){ return ok(await sb.rpc("aceitar_pedido",{p_pedido:id,p_episodio:ep,p_resposta:t})); },
@@ -395,6 +397,14 @@ const filaEspera = () => { const pos={}; const grupos={};
    .forEach(p=>{ const m=A(p.atleta_id)?.modalidade||"_"; grupos[m]=(grupos[m]||0)+1; pos[p.id]={n:grupos[m],m}; });
   return {pos,grupos}; };
 const posChip = (F_, p) => { const x=F_.pos[p.id]; return x?`<span class="chip f-tratamento" title="Posição na lista de espera da modalidade">N.º ${x.n} · ${h(x.m==="_"?"Modalidade ?":MODS[x.m])}</span>`:""; };
+const normNome = t => String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim();
+const lev = (a,b) => { const m=a.length,n=b.length; if(!m) return n; if(!n) return m; let v=[...Array(n+1).keys()]; for(let i=1;i<=m;i++){ let prev=v[0]; v[0]=i; for(let j=1;j<=n;j++){ const t=v[j]; v[j]=Math.min(v[j]+1,v[j-1]+1,prev+(a[i-1]===b[j-1]?0:1)); prev=t; } } return v[n]; };
+const sim = (a,b) => { a=normNome(a); b=normNome(b); if(!a||!b) return 0; if(a===b) return 1; const r=1-lev(a,b)/Math.max(a.length,b.length);
+  const ta=a.split(" "), tb=b.split(" "); const tok=x=>(y=>1-lev(x,y)/Math.max(x.length,y.length));
+  const first = tok(ta[0])(tb[0]); const rest = Math.max(0,...ta.slice(1).flatMap(x=>tb.slice(1).map(y=>tok(x)(y))));
+  const contem = (a.includes(b)||b.includes(a)) && Math.min(a.length,b.length)>=3 ? .85 : 0;
+  return Math.max(r, contem, first>=.8 && (ta.length===1||tb.length===1||rest>=.75) ? .8 : 0); };
+const parecidos = (nome, lim=.78) => S.atletas.map(a=>({a,s:sim(nome,a.nome)})).filter(x=>x.s>=lim).sort((x,y)=>y.s-x.s).slice(0,6).map(x=>x.a);
 const nomeAt = a => a ? (clin() ? `<a href="#atleta" class="nome-at" data-atleta="${h(a.id)}">${h(a.nome)}</a>` : h(a.nome)) : "—";
 const tag = a => a ? `${MOD_ABR[a.modalidade]||"Modalidade ?"} ${a.escalao}` : "";
 const modN = m => MODS[m] || "Por confirmar";
@@ -708,8 +718,14 @@ const nul = v => v===undefined||v==="" ? null : v;
 const atletasSel = (val) => `<select name="atleta_id" required>${opts(Object.fromEntries(S.atletas.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(a=>[a.id,`${a.nome} — ${tag(a)}`])),val,"Escolha o atleta")}</select>`;
 
 function formPedido(p={}){
-  modal(p.id?`Completar pedido — ${A(p.atleta_id)?.nome||""}`:"Pedido de fisioterapia – FSC", `
-  <label>Nome do atleta</label>${atletasSel(p.atleta_id)}
+  const at0 = A(p.atleta_id);
+  modal(p.id?`Completar pedido — ${at0?.nome||""}`:"Pedido de fisioterapia – FSC", `
+  <label>Nome do atleta</label><input id="pNome" name="atleta_nome" autocomplete="off" required value="${h(at0?.nome||"")}" placeholder="Escreva o nome — aparecem os atletas existentes">
+  <input type="hidden" name="atleta_id" id="pAtId" value="${h(p.atleta_id||"")}"><div id="pSug" class="opts" style="margin-top:6px"></div>
+  <div id="pNovo" ${p.atleta_id?"hidden":""} style="margin-top:6px;border:1px dashed var(--line);border-radius:10px;padding:2px 12px 12px"><p class="small mute" style="margin:8px 0 0">Atleta novo — será criada a ficha:</p>
+   <div class="f2"><div><label>Modalidade</label><select name="n_modalidade">${opts(S.me.papel==="diretor"&&S.me.modalidade?{[S.me.modalidade]:MODS[S.me.modalidade]}:MODS,S.me.modalidade||"","Escolha")}</select></div>
+   <div><label>Escalão</label><input name="n_escalao" list="escsN" placeholder="ex.: Juvenis"><datalist id="escsN">${[...new Set(Object.values(ESCALOES).flat())].map(e=>`<option value="${h(e)}">`).join("")}</datalist></div></div>
+   <label>Contacto (atleta ou encarregado)</label><input name="n_contacto" inputmode="tel" placeholder="9xx xxx xxx"></div>
   <div class="f2"><div><label>Localização da queixa</label><input name="localizacao" required value="${h(p.localizacao||"")}" placeholder="ex.: tornozelo direito"></div>
   <div><label>Data de início</label><input type="date" name="data_inicio" value="${h(p.data_inicio||"")}" max="${hoje()}"></div></div>
   <label>Onde aconteceu</label>${radios("contexto",CTX,p.contexto)}
@@ -722,12 +738,53 @@ function formPedido(p={}){
   <input name="tratamento_previo" placeholder="Se sim, qual e onde" value="${h(p.tratamento_previo||"")}" style="margin-top:6px">
   <label>Observações adicionais</label><textarea name="observacoes">${h(p.observacoes||"")}</textarea>
   <label>Prioridade</label>${radios("prioridade",{normal:"Normal",urgente:"Urgente"},p.prioridade||"normal")}`,
-  async () => { const o = fd(); if(!o.atleta_id||!o.localizacao) return toast("Indique o atleta e a localização da queixa.");
+  async () => { const o = fd(); if(!(o.atleta_id||o.atleta_nome)||!o.localizacao) return toast("Erro: indique o atleta e a localização da queixa.");
     const dados = {atleta_id:o.atleta_id,localizacao:o.localizacao,data_inicio:nul(o.data_inicio),contexto:nul(o.contexto),como_surgiu:o.como_surgiu,dor:o.dor===undefined?null:+o.dor,
       edema:o.edema===undefined?null:o.edema==="true",limitacao:o.limitacao,capacidade:nul(o.capacidade),evolucao:nul(o.evolucao),avaliado_antes:o.avaliado_antes===undefined?null:o.avaliado_antes==="true",
       tratamento_previo:o.tratamento_previo,observacoes:o.observacoes,prioridade:o.prioridade||"normal"};
-    if (p.id) await run(()=> store.demo ? Object.assign(p,dados) : store.sb.from("pedidos").update(dados).eq("id",p.id).then(r=>{if(r.error) throw r.error;}), "Pedido atualizado.");
-    else await run(()=>store.criarPedido(dados),"Pedido enviado ao fisioterapeuta."); }, p.id?"Guardar":"Enviar pedido");
+    if (p.id) { if(!o.atleta_id) return toast("Erro: escolha o atleta da lista."); return run(()=> store.demo ? Object.assign(p,dados) : store.sb.from("pedidos").update(dados).eq("id",p.id).then(r=>{if(r.error) throw r.error;}), "Pedido atualizado."); }
+    const novo = { nome:o.atleta_nome, modalidade:o.n_modalidade||"", escalao:o.n_escalao||"", contacto:o.n_contacto||"" };
+    return gravarPedidoNovo(dados, o.atleta_id ? null : novo); }, p.id?"Guardar":"Enviar pedido");
+  const inp=document.getElementById("pNome"), hid=document.getElementById("pAtId"), sug=document.getElementById("pSug"), nv=document.getElementById("pNovo");
+  const desenha = () => { const q=inp.value.trim(); if(hid.value){ sug.innerHTML=""; nv.hidden=true; return; }
+    const l = q.length<2 ? [] : S.atletas.filter(a=>normNome(a.nome).includes(normNome(q))).concat(parecidos(q,.7)).filter((a,i,arr)=>arr.indexOf(a)===i).slice(0,6);
+    sug.innerHTML = l.map(a=>`<label style="cursor:pointer" data-esc-at="${h(a.id)}">${h(a.nome)} <span class="small mute">${h(tag(a))}</span></label>`).join("");
+    nv.hidden = q.length<2; };
+  inp.addEventListener("input", ()=>{ hid.value=""; desenha(); });
+  sug.addEventListener("click", ev=>{ const b=ev.target.closest("[data-esc-at]"); if(!b) return; const a=A(b.dataset.escAt); hid.value=a.id; inp.value=a.nome; desenha(); });
+  desenha();
+}
+async function gravarPedidoNovo(dados, novo){
+  // 1) atleta novo: perguntar se é um existente parecido
+  if (novo){
+    const cands = parecidos(novo.nome);
+    if (cands.length && !novo.confirmado){
+      fecharModal();
+      return modal("É o mesmo atleta?", `<p>Já existem atletas com nome parecido a <b>${h(novo.nome)}</b>. Para não criar fichas duplicadas, escolha o atleta certo:</p>
+      <div class="opts" style="flex-direction:column">${cands.map(a=>`<label style="cursor:pointer"><input type="radio" name="escolha" value="${h(a.id)}">${h(a.nome)} <span class="small mute">${h(tag(a))}${S.pedidos.some(p=>p.atleta_id===a.id&&p.estado==="pendente")?" · tem pedido pendente":""}</span></label>`).join("")}
+      <label style="cursor:pointer"><input type="radio" name="escolha" value="__novo">Não — é outro atleta: criar ficha nova para «${h(novo.nome)}»</label></div>`,
+      async()=>{ const e=fd().escolha; if(!e) return toast("Erro: escolha uma opção.");
+        if (e==="__novo") return gravarPedidoNovo(dados,{...novo,confirmado:true});
+        return gravarPedidoNovo({...dados,atleta_id:e}, null); }, "Continuar");
+    }
+    if (!novo.modalidade && !clin()) return toast("Erro: indique a modalidade do atleta novo.");
+    let id;
+    try { id = await store.criarAtleta(novo); } catch(e){ return toast("Erro: "+e.message); }
+    return gravarPedidoNovo({...dados,atleta_id:id}, null);
+  }
+  // 2) atleta com pedido pendente: completar esse em vez de duplicar
+  const ex = S.pedidos.find(p=>p.atleta_id===dados.atleta_id&&p.estado==="pendente");
+  if (ex && !dados._forcar){
+    fecharModal();
+    return modal("Este atleta já tem um pedido pendente", `<p><b>${h(A(dados.atleta_id)?.nome||"")}</b> já tem o pedido «${h(ex.localizacao)}» de ${fD(ex.criado_em.slice(0,10))} à espera.</p><p class="small mute">Se for a mesma queixa, complete esse pedido para não duplicar a lista de espera.</p>
+      ${radios("op",{completar:"Completar o pedido existente com estes dados",novo:"É uma queixa diferente — criar novo pedido"},"completar")}`,
+      async()=>{ const op=fd().op||"completar"; const {_forcar,atleta_id,...campos}=dados;
+        if (op==="completar"){ const c=Object.fromEntries(Object.entries(campos).filter(([k,v])=>v!==null&&v!==""&&v!==undefined));
+          return run(()=> store.demo ? Object.assign(ex,c) : store.sb.from("pedidos").update(c).eq("id",ex.id).then(r=>{if(r.error) throw r.error;}), "Pedido existente completado."); }
+        return gravarPedidoNovo({...dados,_forcar:true}, null); }, "Continuar");
+  }
+  const {_forcar, ...limpo} = dados;
+  await run(()=>store.criarPedido(limpo),"Pedido enviado ao fisioterapeuta.");
 }
 function camposEp(e={}, p={}){
   const reg = e.regiao || REGIOES.find(r=>p.localizacao&&p.localizacao.toLowerCase().includes(r.split("/")[0].toLowerCase())) || "";
