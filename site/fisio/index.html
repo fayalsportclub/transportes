@@ -430,7 +430,7 @@ function DemoStore(){
     async atualizarSeguro(id,o){ const e=D.episodios.find(x=>x.id===id); const a=D.atletas.find(x=>x.id===e.atleta_id); req(ve(a)); Object.assign(e,o); },
     async guardarFicha(f){ req(clin()); const i=D.fichas.findIndex(x=>x.atleta_id===f.atleta_id); i<0?D.fichas.push(f):D.fichas[i]=f; },
     async guardarAtleta(a){ req(clin()); if(a.id){Object.assign(D.atletas.find(x=>x.id===a.id),a);} else D.atletas.push({...a,id:uid(),ativo:true}); },
-    async guardarMarcacao(m){ req(clin()); if(m.id){const o=D.marcacoes.find(x=>x.id===m.id); req(o.fisio_id===meId||me().papel==="admin"); Object.assign(o,m);} else { req(m.fisio_id===meId||me().papel==="admin"); D.marcacoes.push({...m,id:uid()}); } },
+    async guardarMarcacao(m){ req(clin()); if(m.id){const o=D.marcacoes.find(x=>x.id===m.id); req(!o.fisio_id||o.fisio_id===meId||me().papel==="admin"); Object.assign(o,m);} else { req(!m.fisio_id||m.fisio_id===meId||me().papel==="admin"); D.marcacoes.push({...m,id:uid()}); } },
     async guardarMaterial(m){ req(clin()); D.movimentos=D.movimentos||[]; if(m.id){ const o=D.materiais.find(x=>x.id===m.id); if(m.stock!==undefined&&+m.stock!==+o.stock) D.movimentos.push({id:uid(),material_id:o.id,quantidade:+m.stock-+o.stock,stock_final:+m.stock,origem:"ajuste",custo_unit:o.preco_ref,autor:meId,criado_em:new Date().toISOString()}); Object.assign(o,m);} else D.materiais.push({...m,id:uid(),ativo:true}); },
     async guardarEncomenda(e,it){ req(clin()); if(!e.id){e.id=uid();e.numero=Math.max(0,...D.encomendas.map(x=>x.numero))+1;e.criada_por=meId;e.criada_em=new Date().toISOString();D.encomendas.push(e);} else Object.assign(D.encomendas.find(x=>x.id===e.id),e);
       D.itens = D.itens.filter(i=>i.encomenda_id!==e.id).concat(it.map(i=>({...i,id:uid(),encomenda_id:e.id}))); },
@@ -445,6 +445,7 @@ function DemoStore(){
     async conta(b){ req(me().papel==="admin"); if(b.acao==="estado") D.perfis.find(x=>x.id===b.id).ativo=b.ativo; },
     async importarLista(rows){ req(clin()); for(const r of rows){ let a=(r.atleta_id&&D.atletas.find(x=>x.id===r.atleta_id))||D.atletas.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
       if(!a){ a={id:uid(),nome:r.nome,modalidade:r.modalidade,escalao:r.escalao,ativo:true,consentimento_data:null}; D.atletas.push(a); }
+      if(r.tipo==="marc"){ if(!D.marcacoes.some(m=>m.atleta_id===a.id&&m.inicio===r.inicio)) D.marcacoes.push({id:uid(),atleta_id:a.id,episodio_id:D.episodios.find(e=>e.atleta_id===a.id&&e.estado==="ativo")?.id||null,fisio_id:null,inicio:r.inicio,duracao_min:r.duracao_min||45,local:"",estado:"marcada",notas:""}); continue; }
       if(r.tipo==="form"){ if(r.modalidade&&!a.modalidade) a.modalidade=r.modalidade; if(r.escalao&&r.escalao!=="Por confirmar"&&/confirmar/i.test(a.escalao||"Por confirmar")) a.escalao=r.escalao;
         const campos=Object.fromEntries(CAMPOS_PEDIDO.filter(k=>r[k]!==undefined&&r[k]!==null&&r[k]!=="").map(k=>[k,r[k]]));
         const ex=D.pedidos.find(x=>x.atleta_id===a.id&&x.estado==="pendente"); if(ex) Object.assign(ex,campos); else D.pedidos.push({id:uid(),atleta_id:a.id,criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...campos}); continue; }
@@ -523,6 +524,12 @@ function SupaStore(sb){
       for (const r of rows){
         let a = (r.atleta_id && at.find(x=>x.id===r.atleta_id)) || at.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
         if(!a){ a = ok(await sb.from("atletas").insert({nome:r.nome,modalidade:r.modalidade,escalao:r.escalao}).select("id,nome,modalidade,escalao").single()); at.push(a); res.atletas++; }
+        if(r.tipo==="marc"){ res.marcacoes=res.marcacoes||0; res.repetidas=res.repetidas||0;
+          const ex = ok(await sb.from("marcacoes").select("id").eq("atleta_id",a.id).eq("inicio",r.inicio).neq("estado","cancelada").limit(1));
+          if (ex.length){ res.repetidas++; continue; }
+          const ep = ok(await sb.from("episodios").select("id").eq("atleta_id",a.id).eq("estado","ativo").order("aberto_em").limit(1));
+          ok(await sb.from("marcacoes").insert({atleta_id:a.id,episodio_id:ep[0]?.id||null,fisio_id:null,inicio:r.inicio,duracao_min:r.duracao_min||45,estado:"marcada"}));
+          res.marcacoes++; continue; }
         if(r.tipo==="form"){
           const da = {}; const atl = at.find(x=>x.id===a.id);
           if(r.modalidade && (!atl.modalidade)) da.modalidade=r.modalidade;
@@ -700,8 +707,8 @@ V.painel = () => {
 function cartaoPedidoCurto(p){ const a=A(p.atleta_id); const FE=filaEspera();
   return `<div class="ap" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small">${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</span></div>
   <div class="row">${chipAlerta(p)}${posChip(FE,p)}${p.prioridade==="urgente"?chip("urgente","Prioritário"):""}${p.pedido_celere?chip("","Avaliação célere pedida"):""}${clin()?(p.triagem?chip("f-tratamento",TRI[p.triagem]):`<button class="btn s p" data-act="triar" data-id="${h(p.id)}">Triar</button>`):chip("pendente",p.triagem?TRI_DIR[p.triagem]:"Por triar")}</div></div>`; }
-function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id || S.me.papel==="admin";
-  return `<div class="ap ${h(m.estado)}" ${m.proposta?'style="border-style:dashed;opacity:.85"':""}><time>${hora(m.inicio)}</time><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span>${m.proposta?" "+chip("upd","Proposta"):""} <span class="mute small">${h(m.duracao_min)} min</span><br><span class="small mute">${h(nomeP(m.fisio_id))}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
+function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id || S.me.papel==="admin" || (!m.fisio_id && clin());
+  return `<div class="ap ${h(m.estado)}" ${m.proposta?'style="border-style:dashed;opacity:.85"':""}><time>${hora(m.inicio)}</time><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span>${m.proposta?" "+chip("upd","Proposta"):""} <span class="mute small">${h(m.duracao_min)} min</span><br><span class="small mute">${m.fisio_id?h(nomeP(m.fisio_id)):"Fisioterapeuta por definir"}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
   <div class="row">${m.estado==="marcada"&&meu?`<button class="btn s p" data-act="presenca" data-id="${h(m.id)}">Presença</button><button class="btn s" data-act="marc-edit" data-id="${h(m.id)}">Editar</button>`:chip(MARC_CLS[m.estado],MARC[m.estado])+(meu&&m.estado!=="marcada"?` <button class="btn s" data-act="marc-edit" data-id="${h(m.id)}" aria-label="Corrigir">Corrigir</button>`:"")}</div></div>`; }
 
 V.pedidos = () => {
@@ -1095,8 +1102,32 @@ function lerFormularios(txt){
     catch { ERROS_LEITURA++; } }
   return out;
 }
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const RX_HORA = /^(\d{1,2})\s*[:hH.]\s*(\d{2})\s*[–—-]\s*(.+)$/;
+function lerEscMod(det){ const t=(det||"").toLowerCase();
+  const mod=/futebol/.test(t)?"futebol":/basquet/.test(t)?"basquetebol":/v[oó]lei/.test(t)?"voleibol":null;
+  let esc="Por confirmar"; const sub=t.match(/sub-?\s?(\d+)/);
+  if(/petiz/.test(t)) esc="Petizes"; else if(/benjamim/.test(t)) esc="Benjamins"; else if(/traquina/.test(t)) esc="Traquinas"; else if(/infantil/.test(t)) esc="Infantis"; else if(/iniciad/.test(t)) esc="Iniciados";
+  else if(/juvenil/.test(t)) esc="Juvenis"; else if(/j[uú]nior/.test(t)) esc="Juniores"; else if(/s[eé]nior.*femin/.test(t)) esc="Seniores Fem.";
+  else if(/s[eé]nior/.test(t)) esc=mod==="futebol"?"Seniores Masc.":"Seniores (por confirmar)"; else if(sub) esc="Sub-"+sub[1];
+  return {mod,esc}; }
+// Lista de atendimentos («19:15 – Nome – Futebol Sénior», com o dia no cabeçalho) → marcações
+function lerHorario(txt){
+  const out=[]; let data=null;
+  const dm=txt.toLowerCase().match(/(\d{1,2})\s*(?:de\s+)?(janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s*(?:de\s+)?(\d{4}))?/);
+  if (dm){ const mes=MESES.indexOf(dm[2].replace("marco","março")); const hj=new Date(); let ano=dm[3]?+dm[3]:hj.getFullYear();
+    if(!dm[3] && mes < hj.getMonth()-6) ano++; data=`${ano}-${String(mes+1).padStart(2,"0")}-${String(+dm[1]).padStart(2,"0")}`; }
+  else { const d2=txt.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/); if(d2){ const ano=d2[3]?(d2[3].length===2?"20"+d2[3]:d2[3]):new Date().getFullYear(); data=`${ano}-${d2[2].padStart(2,"0")}-${d2[1].padStart(2,"0")}`; } }
+  for (let l of txt.replace(/[\u2060\u200b\u00a0]/g," ").split(/\n/)){ l=l.trim(); const m=l.match(RX_HORA); if(!m) continue;
+    const [nome,...resto]=m[3].split(/\s+[–—-]\s+/); const det=resto.join(" – "); const {mod,esc}=lerEscMod(det);
+    out.push({tipo:"marc",hora:`${m[1].padStart(2,"0")}:${m[2]}`,nome:nome.trim(),modalidade:mod,escalao:esc,localizacao:"—"}); }
+  out.sort((a,b)=>a.hora.localeCompare(b.hora));
+  out.forEach((r,i)=>{ const nx=out[i+1]; const ini=+r.hora.slice(0,2)*60+ +r.hora.slice(3); r.duracao_min = nx ? Math.min(60,Math.max(15,+nx.hora.slice(0,2)*60+ +nx.hora.slice(3)-ini)) : 45; });
+  out.data=data; return out;
+}
 function lerLista(txt){
   if (/FSC-PEDIDO/.test(txt)) return lerFormularios(txt);
+  if (txt.split(/\n/).some(l=>RX_HORA.test(l.trim()))) return lerHorario(txt);
   const out=[]; let sec="ped";
   for (let l of txt.replace(/[\u2060\u200b\u00a0]/g," ").split(/\n/)){
     l=l.trim(); if(!l) continue;
@@ -1125,9 +1156,10 @@ function formImportar(){
       const c = parecidos(r.nome); if (!c.length) return `<span class="small mute">ficha nova</span>`;
       const def = c[0].id;
       return `<select name="match_${i}" aria-label="Atleta na plataforma">${c.map(a=>`<option value="${h(a.id)}" ${a.id===def?"selected":""}>É ${h(a.nome)} (${h(tag(a))})</option>`).join("")}<option value="" ${def?"":"selected"}>Não — criar ficha nova</option></select>${chip("pendente","Confirme")}`; };
-    modal(`Confirmar importação (${rows.length})`, `<table class="stack"><thead><tr><th>Tipo</th><th>Atleta</th><th>Na plataforma</th><th>Modalidade</th><th>Escalão</th><th>Queixa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${r.tipo==="trat"?"Tratamento":r.tipo==="form"?(S.pedidos.some(p=>p.estado==="pendente"&&S.atletas.find(a=>a.id===p.atleta_id&&a.nome.toLowerCase()===r.nome.toLowerCase()))?"Completa pedido existente":"Pedido novo (formulário)"):"Pedido"}${r.tipo==="form"&&r.prioridade==="urgente"?" "+chip("urgente","Urgente"):""}</td><td>${h(r.nome)}</td><td>${escolhaAt(r,i)}</td><td>${h(modN(r.modalidade))}</td><td>${h(r.escalao)}</td><td>${r.tipo==="trat"?"—":h(r.localizacao)}</td></tr>`).join("")}</tbody></table>`,
+    modal(`Confirmar importação (${rows.length})`, `${rows.some(r=>r.tipo==="marc")?`<div class="f2"><div><label>Dia das marcações</label><input type="date" name="marc_dia" required value="${h(rows.data||hoje())}"></div><div><p class="small mute" style="margin-top:28px">Ficam na agenda sem fisioterapeuta definido.</p></div></div>`:""}<table class="stack"><thead><tr><th>Tipo</th><th>Atleta</th><th>Na plataforma</th><th>Modalidade</th><th>Escalão</th><th>Queixa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${r.tipo==="marc"?`Marcação ${h(r.hora)} (${r.duracao_min} min)`:r.tipo==="trat"?"Tratamento":r.tipo==="form"?(S.pedidos.some(p=>p.estado==="pendente"&&S.atletas.find(a=>a.id===p.atleta_id&&a.nome.toLowerCase()===r.nome.toLowerCase()))?"Completa pedido existente":"Pedido novo (formulário)"):"Pedido"}${r.tipo==="form"&&r.prioridade==="urgente"?" "+chip("urgente","Urgente"):""}</td><td>${h(r.nome)}</td><td>${escolhaAt(r,i)}</td><td>${h(modN(r.modalidade))}</td><td>${h(r.escalao)}</td><td>${r.tipo==="trat"?"—":h(r.localizacao)}</td></tr>`).join("")}</tbody></table>`,
     async () => { const f=new FormData(document.getElementById("mf")); rows.forEach((r,i)=>{ const v=f.get("match_"+i); if(v) r.atleta_id=v; });
-      let r; await run(async()=>{ r = await store.importarLista(rows); }, null); if (r) toast(`Importação concluída: ${r.completados} pedido(s) completado(s), ${r.novos} novo(s)${r.atletas?`, ${r.atletas} atleta(s) criado(s)`:""}.`); else if (!document.getElementById("ov")) toast(`${rows.length} registos importados.`); }, "Importar"); }, "Pré-visualizar");
+      if (rows.some(r=>r.tipo==="marc")){ const dia=f.get("marc_dia"); if(!dia) return toast("Indique o dia das marcações."); rows.forEach(r=>{ if(r.tipo==="marc") r.inicio=new Date(`${dia}T${r.hora}`).toISOString(); }); }
+      let r; await run(async()=>{ r = await store.importarLista(rows); }, null); if (r) toast(r.marcacoes!==undefined ? `${r.marcacoes} marcação(ões) criada(s)${r.repetidas?`, ${r.repetidas} já existia(m)`:""}${r.atletas?`, ${r.atletas} atleta(s) criado(s)`:""}.` : `Importação concluída: ${r.completados} pedido(s) completado(s), ${r.novos} novo(s)${r.atletas?`, ${r.atletas} atleta(s) criado(s)`:""}.`); else if (!document.getElementById("ov")) toast(`${rows.length} registos importados.`); }, "Importar"); }, "Pré-visualizar");
 }
 
 // ====== JANELAS (FORMULÁRIOS) ======
@@ -1316,13 +1348,13 @@ function formMarc(m={}, atletaId){
   const ini = m.inicio ? new Date(m.inicio) : null;
   modal(m.id?"Editar marcação":"Nova marcação", `<label>Atleta</label>${atletasSel(m.atleta_id||atletaId)}
   <div class="f2"><div><label>Dia</label><input type="date" name="dia" required value="${ini?iso(ini):hoje()}"></div><div><label>Hora</label><input type="time" name="hora" required value="${ini?hora(m.inicio):"18:00"}" step="300"></div></div>
-  <div class="f2"><div><label>Duração (min)</label><input type="number" name="duracao_min" min="10" max="240" value="${h(m.duracao_min||45)}"></div><div><label>Fisioterapeuta</label><select name="fisio_id">${opts(Object.fromEntries(meusFisios.map(p=>[p.id,p.nome])),m.fisio_id||S.me.id)}</select></div></div>
+  <div class="f2"><div><label>Duração (min)</label><input type="number" name="duracao_min" min="10" max="240" value="${h(m.duracao_min||45)}"></div><div><label>Fisioterapeuta</label><select name="fisio_id">${opts(Object.fromEntries(meusFisios.map(p=>[p.id,p.nome])),m.id?(m.fisio_id||""):S.me.id,"Por definir")}</select></div></div>
   <label>Local</label><input name="local" value="${h(m.local||"")}" placeholder="ex.: Gabinete Alagoa">
   <label>Notas</label><input name="notas" value="${h(m.notas||"")}">
   ${m.id?`<label>Estado</label>${radios("estado",MARC,m.estado)}`:""}`,
   async () => { const o=fd(); if(!o.atleta_id) return toast("Escolha o atleta.");
     const ep = S.episodios.find(e=>e.atleta_id===o.atleta_id&&e.estado==="ativo");
-    await run(()=>store.guardarMarcacao({...(m.id?{id:m.id}:{}),atleta_id:o.atleta_id,episodio_id:ep?.id||null,fisio_id:o.fisio_id,inicio:new Date(`${o.dia}T${o.hora}`).toISOString(),duracao_min:+o.duracao_min||45,local:o.local,notas:o.notas,estado:o.estado||m.estado||"marcada"}),"Marcação guardada."); });
+    await run(()=>store.guardarMarcacao({...(m.id?{id:m.id}:{}),atleta_id:o.atleta_id,episodio_id:ep?.id||null,fisio_id:o.fisio_id||null,inicio:new Date(`${o.dia}T${o.hora}`).toISOString(),duracao_min:+o.duracao_min||45,local:o.local,notas:o.notas,estado:o.estado||m.estado||"marcada"}),"Marcação guardada."); });
 }
 function formEnc(e={}){
   const it = e.id ? S.itens.filter(i=>i.encomenda_id===e.id) : S.materiais.filter(m=>+m.stock<+m.stock_minimo).map(m=>({material_id:m.id,descricao:m.nome,quantidade:Math.max(1,(+m.stock_minimo*2)-+m.stock),preco_unit:m.preco_ref}));
@@ -1439,7 +1471,7 @@ document.addEventListener("click", async ev => {
   if (act==="nova-marc") return formMarc({}, b.dataset.atletaId);
   if (act==="marc-edit") return formMarc(S.marcacoes.find(m=>m.id===id));
   if (act==="presenca"){ const m=S.marcacoes.find(x=>x.id===id); const a=A(m.atleta_id);
-    return modal(`Presença — ${a.nome}`, `<p class="small mute">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)} · ${h(nomeP(m.fisio_id))}</p>${radios("estado",{compareceu:MARC.compareceu,atrasado_atendido:MARC.atrasado_atendido,atrasado_nao_atendido:MARC.atrasado_nao_atendido,faltou:MARC.faltou,cancelada:MARC.cancelada},"compareceu")}
+    return modal(`Presença — ${a.nome}`, `<p class="small mute">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)} · ${m.fisio_id?h(nomeP(m.fisio_id)):"fisioterapeuta por definir"}</p>${radios("estado",{compareceu:MARC.compareceu,atrasado_atendido:MARC.atrasado_atendido,atrasado_nao_atendido:MARC.atrasado_nao_atendido,faltou:MARC.faltou,cancelada:MARC.cancelada},"compareceu")}
     <p class="small mute">Se foi atendido, abre a seguir o registo da sessão.</p>`, async()=>{ const o=fd(); const est=o.estado||"compareceu";
       await run(()=>store.guardarMarcacao({id,estado:est}),`Presença registada: ${MARC[est]}.`);
       if (document.getElementById("ov")) return;
