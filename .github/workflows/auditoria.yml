@@ -36,7 +36,7 @@ jobs:
           falha(){ echo "::error title=$1::$2"; FALHAS=$((FALHAS+1)); }
 
           # 1. Leitura de tabelas sem sessão: tem de dar erro ou lista vazia.
-          for T in perfis atletas fichas_clinicas pedidos episodios sessoes disponibilidade_log auditoria marcacoes materiais encomendas encomenda_itens equipas diretor_equipas triagem_notas; do
+          for T in perfis atletas fichas_clinicas pedidos episodios sessoes disponibilidade_log auditoria marcacoes materiais encomendas encomenda_itens equipas diretor_equipas triagem_notas horarios_fisio agenda_excecoes treinos agenda_config notificacoes; do
             CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" "$U/rest/v1/$T?select=*&limit=5" -H "apikey: $KEY" -H "Accept-Profile: fisio")
             N=$(jq 'if type=="array" then length else 0 end' /tmp/r.json 2>/dev/null || echo 0)
             echo "fisio.$T -> HTTP $CODE, linhas visíveis: $N"
@@ -51,7 +51,7 @@ jobs:
 
           # 2. Funções sem sessão: só as do formulário público podem responder,
           #    e com um código inventado não podem devolver dados.
-          for F in estado_atletas meu_papel meus_escaloes e_clinico diretor_ve pode_encomendas; do
+          for F in estado_atletas agenda_diretor pode_aprovar_agendas meu_papel meus_escaloes e_clinico diretor_ve pode_encomendas; do
             CODE=$(curl -s -o /tmp/r.json -w "%{http_code}" -X POST "$U/rest/v1/rpc/$F" -H "apikey: $KEY" -H "Content-Profile: fisio" -H "Content-Type: application/json" -d '{}')
             N=$(jq 'if type=="array" then length elif type=="object" and has("code") then 0 elif .==null or .==false or .=="" then 0 else 1 end' /tmp/r.json 2>/dev/null || echo 0)
             echo "rpc $F -> HTTP $CODE, dados: $N"

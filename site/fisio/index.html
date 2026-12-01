@@ -278,6 +278,15 @@ function DemoStore(){
   D.equipas = []; Object.entries(ESCALOES).forEach(([m,l])=>l.forEach(e=>D.equipas.push({id:"eq-"+m+"-"+e,modalidade:m,escalao:e,nome:"A",ativo:true,antes_treino_so_se_treina:true})));
   if (!DADOS_INICIAIS) D.equipas.push({id:"eq-futebol-Juvenis-B",modalidade:"futebol",escalao:"Juvenis",nome:"B",ativo:true,antes_treino_so_se_treina:true});
   D.atletas.forEach(a=>{ const q=D.equipas.find(x=>x.modalidade===a.modalidade&&x.escalao===a.escalao&&x.nome==="A"); a.equipa_id=q?q.id:null; });
+  // Agenda (demo): horários, treinos e regras iguais à configuração inicial real
+  const pN = n => D.perfis.find(p=>p.nome===n)?.id;
+  D.perfis.forEach(p=>{ if(p.nome==="Carlos Garcia") p.aprova_agendas=true; if(p.nome==="Inês Botelho") p.modalidades_excluidas=["voleibol"]; });
+  D.horarios = [{id:"h1",fisio_id:pN("Inês Botelho"),dia_semana:2,inicio:"18:30",fim:"21:30",ativo:true},{id:"h2",fisio_id:pN("Carlos Garcia"),dia_semana:4,inicio:"19:15",fim:"21:30",ativo:true}];
+  D.excecoes = []; D.config = {intervalo_min:0}; D.notif = [];
+  D.treinos = []; D.equipas.forEach(q=>{ const add=(d,i,f)=>D.treinos.push({id:"t"+D.treinos.length,equipa_id:q.id,dia_semana:d,inicio:i,fim:f});
+    if(q.modalidade==="futebol"&&["Juvenis","Juniores"].includes(q.escalao)) [2,3,5].forEach(d=>add(d,"19:00","20:30"));
+    if(q.modalidade==="futebol"&&q.escalao==="Seniores Masc."){ add(2,"19:30","21:00"); add(4,"20:00","21:30"); add(5,"19:30","21:00"); }
+    if(q.modalidade==="basquetebol"&&q.escalao==="Seniores Fem."){ [1,2,4].forEach(d=>add(d,"20:00","21:30")); add(5,"21:30","23:00"); } });
   D.dirEq = [];
   D.perfis.forEach(p=>{ if(p.papel!=="diretor") return; p.acesso_global = !p.modalidade && !(p.escaloes||[]).length;
     if(!p.acesso_global) D.equipas.filter(q=>q.modalidade===p.modalidade&&(!(p.escaloes||[]).length||p.escaloes.includes(q.escalao))).forEach(q=>D.dirEq.push({perfil_id:p.id,equipa_id:q.id})); });
@@ -293,7 +302,9 @@ function DemoStore(){
       const at = D.atletas.filter(ve), ids = new Set(at.map(a=>a.id));
       const est = D.episodios.filter(e=>e.estado==="ativo"&&ids.has(e.atleta_id)).map(e=>({atleta_id:e.atleta_id,disponibilidade:e.disponibilidade,previsao_regresso:e.previsao_regresso,em_tratamento_desde:e.aberto_em,episodio_id:e.id,fase:e.fase,seguro_estado:e.seguro_estado,seguro_data:e.seguro_data,seguro_seguradora:e.seguro_seguradora,seguro_processo:e.seguro_processo}));
       const c = clin();
-      return {me:me(),perfis:D.perfis,notasTri:clin()?(D.notasTri||[]):[],equipas:D.equipas,dirEq:me().papel==="admin"?D.dirEq:D.dirEq.filter(d=>d.perfil_id===meId),atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
+      return {me:me(),horarios:D.horarios,excecoes:D.excecoes,treinos:D.treinos,config:D.config,notif:D.notif.filter(n=>n.perfil_id===meId),
+        agendaDir: clin()?[]:D.marcacoes.filter(m=>!m.proposta&&ve(D.atletas.find(a=>a.id===m.atleta_id)||{})).map(m=>({id:m.id,atleta_id:m.atleta_id,inicio:m.inicio,duracao_min:m.duracao_min,fisio:D.perfis.find(p=>p.id===m.fisio_id)?.nome,estado:m.estado})),
+        perfis:D.perfis,notasTri:clin()?(D.notasTri||[]):[],equipas:D.equipas,dirEq:me().papel==="admin"?D.dirEq:D.dirEq.filter(d=>d.perfil_id===meId),atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
         episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:(c||me().gere_encomendas)?D.materiais:[],encomendas:(c||me().gere_encomendas)?D.encomendas:[],itens:(c||me().gere_encomendas)?D.itens:[]};
     },
     async criarPedido(p){ const a=D.atletas.find(x=>x.id===p.atleta_id); req(a&&ve(a)); const id=uid(); D.pedidos.push({id,criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...p}); return id; },
@@ -302,6 +313,14 @@ function DemoStore(){
     async triarPedido(id,t){ req(clin()); const p=D.pedidos.find(x=>x.id===id); Object.assign(p,{triagem:t.decisao,triado_em:new Date().toISOString(),triado_por:meId,prioridade:t.prioridade,prioridade_fundamento:t.fundamento||null,duracao_prevista:t.duracao,fisio_responsavel:t.fisio,data_prevista_de:t.de,data_prevista_ate:t.ate});
       if(t.decisao==="info") Object.assign(p,{info_pedida:t.info,info_pedida_em:new Date().toISOString()}); if(t.notas){ D.notasTri=(D.notasTri||[]).filter(n=>n.pedido_id!==id); D.notasTri.push({pedido_id:id,notas:t.notas}); } },
     async responderInfo(id,t){ const p=D.pedidos.find(x=>x.id===id); req(ve(D.atletas.find(a=>a.id===p.atleta_id))); req(p.triagem==="info"); Object.assign(p,{info_resposta:t,info_respondida_em:new Date().toISOString(),triagem:null}); },
+    async criarPropostas(l){ req(clin()); l.forEach(m=>D.marcacoes.push({...m,id:uid(),estado:"marcada"})); },
+    async apagarPropostas(data){ req(clin()); D.marcacoes=D.marcacoes.filter(m=>!(m.proposta&&diaDe(m.inicio)===data)); },
+    async aprovarAgenda(data){ req(me().aprova_agendas); let n=0; D.marcacoes.forEach(m=>{ if(m.proposta&&diaDe(m.inicio)===data){ m.proposta=false; n++; const a=D.atletas.find(x=>x.id===m.atleta_id);
+        D.perfis.filter(p=>p.papel==="diretor").forEach(p=>{ const old=meId; meId=p.id; const v=ve(a); meId=old; if(v) D.notif.push({id:uid(),perfil_id:p.id,tipo:"marcacao",texto:`Fisioterapia: ${a.nome} — ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)}`,criado_em:new Date().toISOString(),lida_em:null}); }); } }); return n; },
+    async cfgInserir(t,o){ req(clin()); ({horarios_fisio:D.horarios,agenda_excecoes:D.excecoes,treinos:D.treinos})[t].push({...o,id:uid()}); },
+    async cfgApagar(t,id){ req(clin()); const k={horarios_fisio:"horarios",agenda_excecoes:"excecoes",treinos:"treinos"}[t]; D[k]=D[k].filter(x=>x.id!==id); },
+    async cfgIntervalo(v){ req(clin()); D.config.intervalo_min=v; },
+    async lerNotificacoes(){ D.notif.forEach(n=>{ if(n.perfil_id===meId&&!n.lida_em) n.lida_em=new Date().toISOString(); }); },
     async confirmarPedido(id,o,n){ const p=D.pedidos.find(x=>x.id===id); req(ve(D.atletas.find(a=>a.id===p.atleta_id))&&p.estado==="pendente"); const ag=new Date().toISOString();
       Object.assign(p,{confirmacao:o,confirmacao_nota:n||null,confirmado_em:ag,confirmado_por:meId}); if(o==="sem_queixas") Object.assign(p,{estado:"sem_necessidade",fecho_tipo:"resolucao_comunicada",resposta:"Resolução comunicada: já não apresenta queixas"+(n?" — "+n:""),respondido_por:meId,respondido_em:ag}); },
     async pedirConfirmacao(d){ req(clin()); const lim=Date.now()-d*864e5; let n=0; D.pedidos.forEach(p=>{ if(p.estado==="pendente"&&new Date(p.confirmado_em||p.criado_em)<lim){ p.confirmacao_pedida_em=new Date().toISOString(); n++; } }); return n; },
@@ -349,10 +368,12 @@ function SupaStore(sb){
       user = (await sb.auth.getUser()).data.user;
       const me = ok(await sb.from("perfis").select("*").eq("id",user.id).maybeSingle());
       if(!me) throw new Error("Este utilizador ainda não tem perfil atribuído. Peça à gestão do clube.");
-      const [perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,equipas,dirEq,notasTri] = await Promise.all(
-        ["perfis","atletas","pedidos","episodios","sessoes","fichas_clinicas","marcacoes","materiais","encomendas","encomenda_itens","equipas","diretor_equipas","triagem_notas"].map(t=>all(t)));
+      const [perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,equipas,dirEq,notasTri,horarios,excecoes,treinos,notif] = await Promise.all(
+        ["perfis","atletas","pedidos","episodios","sessoes","fichas_clinicas","marcacoes","materiais","encomendas","encomenda_itens","equipas","diretor_equipas","triagem_notas","horarios_fisio","agenda_excecoes","treinos","notificacoes"].map(t=>all(t)));
       const estado = ok(await sb.rpc("estado_atletas"));
-      return {me,perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,estado,equipas,dirEq,notasTri};
+      return {me,perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,estado,equipas,dirEq,notasTri,horarios,excecoes,treinos,notif,
+        config: ok(await sb.from("agenda_config").select("*").maybeSingle())||{intervalo_min:0},
+        agendaDir: ["admin","fisio"].includes(me.papel) ? [] : ok(await sb.rpc("agenda_diretor"))};
     },
     async criarPedido(p){ return ok(await sb.from("pedidos").insert(p).select("id").single()).id; },
     async recusarPedido(id,t){ ok(await sb.rpc("recusar_pedido",{p_pedido:id,p_resposta:t})); },
@@ -361,6 +382,13 @@ function SupaStore(sb){
     async fecharPedido(id,t){ ok(await sb.rpc("fechar_pedido",{p_pedido:id,p_motivo:t})); },
     async triarPedido(id,t){ ok(await sb.rpc("triar_pedido",{p_pedido:id,p_decisao:t.decisao,p_prioridade:t.prioridade,p_fundamento:t.fundamento,p_duracao:t.duracao,p_fisio:t.fisio,p_de:t.de,p_ate:t.ate,p_info:t.info,p_notas:t.notas})); },
     async responderInfo(id,t){ ok(await sb.rpc("responder_info",{p_pedido:id,p_texto:t})); },
+    async criarPropostas(l){ if(l.length) ok(await sb.from("marcacoes").insert(l)); },
+    async apagarPropostas(data){ const ids=S.marcacoes.filter(m=>m.proposta&&diaDe(m.inicio)===data).map(m=>m.id); if(ids.length) ok(await sb.from("marcacoes").delete().in("id",ids)); },
+    async aprovarAgenda(data){ return ok(await sb.rpc("aprovar_agenda",{p_data:data,p_fisio:null})); },
+    async cfgInserir(t,o){ ok(await sb.from(t).insert(o)); },
+    async cfgApagar(t,id){ ok(await sb.from(t).delete().eq("id",id)); },
+    async cfgIntervalo(v){ ok(await sb.from("agenda_config").update({intervalo_min:v}).eq("id",true)); },
+    async lerNotificacoes(){ ok(await sb.from("notificacoes").update({lida_em:new Date().toISOString()}).is("lida_em",null).eq("perfil_id",S.me.id)); },
     async confirmarPedido(id,o,n){ ok(await sb.rpc("confirmar_pedido",{p_pedido:id,p_opcao:o,p_nota:n})); },
     async pedirConfirmacao(d){ return ok(await sb.rpc("pedir_confirmacao",{p_dias:d})); },
     async aceitarPedido(id,ep,t){ return ok(await sb.rpc("aceitar_pedido",{p_pedido:id,p_episodio:ep,p_resposta:t})); },
@@ -483,7 +511,7 @@ function navItems(){
   const hojeN = S.marcacoes.filter(m=>diaDe(m.inicio)===hoje()&&m.estado==="marcada").length;
   const baixo = S.materiais.filter(m=>+m.stock < +m.stock_minimo).length;
   const encAprov = S.encomendas.filter(e=>e.estado==="aprovada").length, encSub = S.encomendas.filter(e=>e.estado==="submetida").length;
-  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["atletas","Os meus atletas"],...(S.me.gere_encomendas?[["material","Encomendas",encAprov]]:[])];
+  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["marcacoes","Marcações",(S.agendaDir||[]).filter(m=>diaDe(m.inicio)>=hoje()&&m.estado==="marcada").length],["atletas","Os meus atletas"],...(S.me.gere_encomendas?[["material","Encomendas",encAprov]]:[])];
   const it = [["painel","Painel"],["pedidos","Pedidos",pend],["agenda","Agenda",hojeN],["atletas","Atletas"],["material","Material",S.me.papel==="admin"?encSub+encAprov||baixo:baixo],["relatorios","Relatórios"]];
   if (S.me.papel==="admin") it.push(["utilizadores","Utilizadores"]);
   return it;
@@ -515,7 +543,9 @@ V.painel = () => {
     : `<p class="empty">Nenhum atleta em tratamento.</p>`;
   const head = `<div class="top"><div><h1>${clin()?"Gabinete de fisioterapia":"Disponibilidade dos atletas"}</h1><p>${h(diaSem(hoje()))}, ${fD(hoje())}</p></div>
     <button class="btn p" data-act="novo-pedido">Novo pedido</button></div>`;
-  if (!clin()) return head + kp + `<div class="card"><h3>Atletas em tratamento</h3>${lista}<p class="small mute">Só vê a disponibilidade. Diagnósticos e notas clínicas são reservados aos fisioterapeutas.</p></div>
+  const nl=(S.notif||[]).filter(n=>!n.lida_em);
+  const notifCard = nl.length?`<div class="card" style="border-left:4px solid var(--fsc)"><h3>Notificações (${nl.length}) <button class="btn s" data-act="ler-notif">Marcar como lidas</button></h3>${nl.slice(0,15).map(n=>`<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)">${h(n.texto)} <span class="mute">· ${fDc(n.criado_em.slice(0,10))}</span></div>`).join("")}</div>`:"";
+  if (!clin()) return head + kp + notifCard + `<div class="card"><h3>Atletas em tratamento</h3>${lista}<p class="small mute">Só vê a disponibilidade. Diagnósticos e notas clínicas são reservados aos fisioterapeutas.</p></div>
     <div class="card"><h3>Pedidos em espera</h3>${pend.length?pend.map(cartaoPedidoCurto).join(""):`<p class="empty">Sem pedidos pendentes.</p>`}</div>`;
   const hj = S.marcacoes.filter(m=>diaDe(m.inicio)===hoje()&&m.estado!=="cancelada").sort((a,b)=>a.inicio.localeCompare(b.inicio));
   const baixo = S.materiais.filter(m=>+m.stock < +m.stock_minimo);
@@ -533,7 +563,7 @@ function cartaoPedidoCurto(p){ const a=A(p.atleta_id); const FE=filaEspera();
   return `<div class="ap" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small">${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</span></div>
   <div class="row">${posChip(FE,p)}${p.prioridade==="urgente"?chip("urgente","Prioritário"):""}${p.pedido_celere?chip("","Avaliação célere pedida"):""}${clin()?(p.triagem?chip("f-tratamento",TRI[p.triagem]):`<button class="btn s p" data-act="triar" data-id="${h(p.id)}">Triar</button>`):chip("pendente",p.triagem?TRI_DIR[p.triagem]:"Por triar")}</div></div>`; }
 function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id || S.me.papel==="admin";
-  return `<div class="ap ${h(m.estado)}"><time>${hora(m.inicio)}</time><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small mute">${h(nomeP(m.fisio_id))}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
+  return `<div class="ap ${h(m.estado)}" ${m.proposta?'style="border-style:dashed;opacity:.85"':""}><time>${hora(m.inicio)}</time><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span>${m.proposta?" "+chip("upd","Proposta"):""} <span class="mute small">${h(m.duracao_min)} min</span><br><span class="small mute">${h(nomeP(m.fisio_id))}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
   <div class="row">${m.estado==="marcada"&&meu?`<button class="btn s p" data-act="presenca" data-id="${h(m.id)}">Presença</button><button class="btn s" data-act="marc-edit" data-id="${h(m.id)}">Editar</button>`:chip(MARC_CLS[m.estado],MARC[m.estado])+(meu&&m.estado!=="marcada"?` <button class="btn s" data-act="marc-edit" data-id="${h(m.id)}" aria-label="Corrigir">Corrigir</button>`:"")}</div></div>`; }
 
 V.pedidos = () => {
@@ -613,18 +643,90 @@ V.agenda = () => {
   const T = hoje(); const ate = F.agenda==="hoje"?T:F.agenda==="amanha"?addD(T,1):addD(T,6); const de = F.agenda==="amanha"?addD(T,1):T;
   const l = S.marcacoes.filter(m=>{const d=diaDe(m.inicio); return d>=de&&d<=ate&&(F.agendaFisio==="todas"||m.fisio_id===S.me.id);}).sort((a,b)=>a.inicio.localeCompare(b.inicio));
   const dias_ = [...new Set(l.map(m=>diaDe(m.inicio)))];
-  return `<div class="top"><div><h1>Agenda</h1><p>Cada fisioterapeuta gere as suas marcações. A lista global junta todas.</p></div>
-  <div class="row"><button class="btn" data-act="whatsapp">Copiar lista para WhatsApp</button><button class="btn p" data-act="nova-marc">Nova marcação</button></div></div>
+  const cabDia = d => { const J=janelasDia(d), cap=J.reduce((s,j)=>s+j.fim-j.ini,0), us=J.reduce((s,j)=>s+S.marcacoes.filter(m=>diaDe(m.inicio)===d&&m.estado!=="cancelada"&&m.fisio_id===j.fisio_id).reduce((u,m)=>{const a=minDe(m.inicio),e=a+(+m.duracao_min||0); return u+Math.max(0,Math.min(e,j.fim)-Math.max(a,j.ini));},0),0), np=S.marcacoes.filter(m=>m.proposta&&diaDe(m.inicio)===d).length;
+    return `<div class="day" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${diaSem(d)}, ${fD(d)}${cap?` <span class="mute small">· ocupado ${us} de ${cap} min · livre ${Math.max(0,cap-us)} min</span>`:""}</span>${np?`<span class="row">${S.me.aprova_agendas?`<button class="btn s p" data-act="aprovar-agenda" data-id="${d}">Aprovar e publicar (${np})</button>`:chip("upd",`${np} por aprovar pelo Carlos`)}<button class="btn s" data-act="descartar-prop" data-id="${d}">Descartar proposta</button></span>`:""}</div>`; };
+  return `<div class="top"><div><h1>Agenda</h1><p>Propostas a tracejado só passam a valer depois de aprovadas. A lista global junta todos os fisioterapeutas.</p></div>
+  <div class="row"><button class="btn p" data-act="gerar-agenda">Gerar proposta de agenda</button><button class="btn" data-act="agenda-config">Horários e regras</button><button class="btn" data-act="whatsapp">Copiar para WhatsApp</button><button class="btn" data-act="nova-marc">Nova marcação</button></div></div>
   <div class="tabs">${[["hoje","Hoje"],["amanha","Amanhã"],["semana","Próximos 7 dias"]].map(([k,t])=>`<button class="${F.agenda===k?"on":""}" data-f="agenda" data-v="${k}">${t}</button>`).join("")}
   <span style="width:12px"></span>${[["todas","Lista global"],["minhas","Só as minhas"]].map(([k,t])=>`<button class="${F.agendaFisio===k?"on":""}" data-f="agendaFisio" data-v="${k}">${t}</button>`).join("")}</div>
-  <div class="card">${dias_.length?dias_.map(d=>`<div class="day">${diaSem(d)}, ${fD(d)}</div>${l.filter(m=>diaDe(m.inicio)===d).map(linhaMarc).join("")}`).join(""):`<p class="empty">Sem marcações neste período.</p>`}</div>`;
+  <div class="card">${dias_.length?dias_.map(d=>`${cabDia(d)}${l.filter(m=>diaDe(m.inicio)===d).map(linhaMarc).join("")}`).join(""):`<p class="empty">Sem marcações neste período.</p>`}</div>`;
 };
+V.marcacoes = () => { const l=(S.agendaDir||[]).filter(m=>diaDe(m.inicio)>=addD(hoje(),-7)).sort((a,b)=>a.inicio.localeCompare(b.inicio)); const ds=[...new Set(l.map(m=>diaDe(m.inicio)))];
+  return `<div class="top"><div><h1>Marcações</h1><p>Atendimentos aprovados dos atletas das suas equipas. As alterações e cancelamentos aparecem nas notificações do painel.</p></div></div>
+  <div class="card">${ds.length?ds.map(d=>`<div class="day">${diaSem(d)}, ${fD(d)}</div>${l.filter(m=>diaDe(m.inicio)===d).map(m=>{const a=A(m.atleta_id); return `<div class="ap ${h(m.estado)}"><time>${hora(m.inicio)}</time><div><b>${h(a?.nome||"")}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small mute">${h(m.fisio||"")}</span></div><div>${chip(MARC_CLS[m.estado],MARC[m.estado])}</div></div>`;}).join("")}`).join(""):`<p class="empty">Sem marcações.</p>`}</div>`; };
+// ====== GERADOR DE AGENDA ======
+const DOW = d => new Date(d+"T12:00").getDay();
+const DIAS_S = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
+const hm = t => { const [x,y]=String(t).slice(0,5).split(":").map(Number); return x*60+(y||0); };
+const fHM = m => `${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
+const minDe = iso => { const d=new Date(iso); return d.getHours()*60+d.getMinutes(); };
+function janelasDia(data){ const dw=DOW(data); const ex=(S.excecoes||[]).filter(e=>e.data_de<=data&&e.data_ate>=data);
+  let J=(S.horarios||[]).filter(x=>x.ativo!==false&&x.dia_semana===dw).map(x=>({fisio_id:x.fisio_id,ini:hm(x.inicio),fim:hm(x.fim)}));
+  ex.filter(e=>e.tipo==="extra").forEach(e=>J.push({fisio_id:e.fisio_id,ini:hm(e.inicio),fim:hm(e.fim)}));
+  ex.filter(e=>e.tipo==="ausencia").forEach(e=>{ J=J.flatMap(j=>{ if(e.fisio_id&&e.fisio_id!==j.fisio_id) return [j]; if(!e.inicio) return []; const a=hm(e.inicio), b=hm(e.fim), r=[]; if(a>j.ini) r.push({...j,fim:Math.min(j.fim,a)}); if(b<j.fim) r.push({...j,ini:Math.max(j.ini,b)}); return r.filter(x=>x.fim>x.ini); }); });
+  return J; }
+function proximosDiasAgenda(n=21){ const r=[]; for(let i=0;i<n;i++){ const d=addD(hoje(),i); if(janelasDia(d).length) r.push(d); } return r; }
+function gerarProposta(data){
+  const J=janelasDia(data), intv=+(S.config?.intervalo_min||0), ocupado={};
+  const doDia=S.marcacoes.filter(m=>diaDe(m.inicio)===data&&m.estado!=="cancelada");
+  doDia.forEach(m=>{ const i=minDe(m.inicio); (ocupado[m.fisio_id]=ocupado[m.fisio_id]||[]).push([i,i+(+m.duracao_min||15)]); });
+  const futuras=new Map(); S.marcacoes.filter(m=>diaDe(m.inicio)>=hoje()&&m.estado==="marcada").forEach(m=>{ if(!futuras.has(m.atleta_id)) futuras.set(m.atleta_id,diaDe(m.inicio)); });
+  const c0=[];
+  S.pedidos.filter(p=>p.estado==="pendente"&&FILA_TRI.includes(p.triagem)).forEach(p=>c0.push({tipo:"pedido",pedido_id:p.id,episodio_id:p.episodio_id||null,atleta_id:p.atleta_id,rank:rankFila(p),entrada:p.criado_em,dur:+p.duracao_prevista||TRI_DUR[p.triagem]||15,fisio:p.fisio_responsavel,de:p.data_prevista_de,treina:["normal","limitado"].includes(p.capacidade),indisp:p.confirmacao==="indisponivel",rotulo:TRI[p.triagem]}));
+  S.episodios.filter(e=>e.estado==="ativo"&&["tratamento","reavaliacao"].includes(e.proximo_passo)&&(!e.proxima_data||e.proxima_data<=data)).forEach(e=>c0.push({tipo:"episodio",pedido_id:null,episodio_id:e.id,atleta_id:e.atleta_id,rank:e.proximo_passo==="tratamento"?0:1,entrada:e.aberto_em,dur:+e.proxima_duracao||(e.proximo_passo==="tratamento"?15:10),fisio:null,de:null,treina:e.disponibilidade!=="indisponivel",indisp:false,rotulo:e.proximo_passo==="tratamento"?"Tratamento de continuidade":"Reavaliação"}));
+  c0.sort((a,b)=>a.rank-b.rank||String(a.entrada).localeCompare(String(b.entrada)));
+  const feitos=[], fora=[], vistos=new Set();
+  const livre=(f,i,e)=>!(ocupado[f]||[]).some(([a,b])=>i<b+intv&&e+intv>a);
+  for (const c of c0){ const a=A(c.atleta_id); if(!a) continue; const nao=m=>fora.push({...c,motivo:m});
+    if(vistos.has(c.atleta_id)){ continue; }
+    if(futuras.has(c.atleta_id)){ nao("Já tem marcação em "+fDc(futuras.get(c.atleta_id))); continue; }
+    if(c.indisp){ nao("O diretor indicou que está indisponível"); continue; }
+    if(c.de&&c.de>data){ nao("Atendimento previsto a partir de "+fDc(c.de)); continue; }
+    if(!J.length){ nao("Nenhum fisioterapeuta disponível neste dia"); continue; }
+    const js=J.filter(j=>{ const f=P(j.fisio_id); return f&&!(f.modalidades_excluidas||[]).includes(a.modalidade)&&(!c.fisio||c.fisio===j.fisio_id); });
+    if(!js.length){ nao(c.fisio?`Atribuído a ${nomeP(c.fisio)}, que não atende neste dia`:`Nenhum fisioterapeuta deste dia atende ${MODS[a.modalidade]||"esta modalidade"}`); continue; }
+    const q=a.equipa_id&&EQ(a.equipa_id), trs=q?(S.treinos||[]).filter(t=>t.equipa_id===q.id&&t.dia_semana===DOW(data)).map(t=>[hm(t.inicio),hm(t.fim)]).sort((x,y)=>x[0]-y[0]):[];
+    const tr=trs[0]||null, prefAntes=!!tr&&(!q.antes_treino_so_se_treina||c.treina);
+    let best=null;
+    const agoraMin = data===hoje() ? Math.ceil((new Date().getHours()*60+new Date().getMinutes()+15)/5)*5 : 0;
+    for (const j of js) for (let t=Math.max(j.ini,agoraMin); t+c.dur<=j.fim; t+=5){ if(!livre(j.fisio_id,t,t+c.dur)) continue;
+      if(c.treina&&trs.some(([x,y])=>t<y&&t+c.dur>x)) continue;   // não marcar durante o treino de quem treina
+      const sc = prefAntes ? (t+c.dur<=tr[0] ? tr[0]-(t+c.dur) : 10000+t) : t;
+      if(!best||sc<best.sc) best={fisio_id:j.fisio_id,t,sc,antes:prefAntes&&t+c.dur<=tr[0]}; }
+    if(!best){ nao("Sem tempo livre na agenda deste dia"); continue; }
+    (ocupado[best.fisio_id]=ocupado[best.fisio_id]||[]).push([best.t,best.t+c.dur]); vistos.add(c.atleta_id);
+    feitos.push({...c,fisio_id:best.fisio_id,ini:best.t,antes:best.antes,prefAntes}); }
+  const cap=J.reduce((s,j)=>s+j.fim-j.ini,0), usado=J.reduce((s,j)=>s+(ocupado[j.fisio_id]||[]).reduce((u,[a,b])=>u+Math.max(0,Math.min(b,j.fim)-Math.max(a,j.ini)),0),0);
+  return {J,feitos:feitos.sort((x,y)=>x.ini-y.ini),fora,cap,usado}; }
+function formGerar(data){ const ds=proximosDiasAgenda(); if(!ds.length) return toast("Não há horários de fisioterapeutas configurados nas próximas 3 semanas.");
+  data = data && ds.includes(data) ? data : ds[0]; const G=gerarProposta(data);
+  modal(`Proposta de agenda — ${diaSem(data)} ${fDc(data)}`, `<label>Dia</label><select id="gDia">${ds.map(d=>`<option value="${d}" ${d===data?"selected":""}>${diaSem(d)} ${fDc(d)} — ${janelasDia(d).map(j=>nomeP(j.fisio_id).split(" ")[0]+" "+fHM(j.ini)+"–"+fHM(j.fim)).join(", ")}</option>`).join("")}</select>
+    <p class="small mute">Capacidade ${G.cap} min · com esta proposta ficam ocupados ${G.usado} min · livres ${Math.max(0,G.cap-G.usado)} min. Pode alterar a hora, a duração e retirar atendimentos antes de guardar.</p>
+    ${G.feitos.length?`<table class="stack"><thead><tr><th></th><th>Hora</th><th>Min</th><th>Atleta</th><th>Tipo</th><th>Fisioterapeuta</th></tr></thead><tbody>${G.feitos.map((c,i)=>`<tr><td><input type="checkbox" name="inc_${i}" value="1" checked style="width:auto;min-height:0"></td><td><input type="time" name="h_${i}" value="${fHM(c.ini)}" step="300" style="min-width:90px"></td><td><input type="number" name="d_${i}" value="${c.dur}" min="5" max="120" step="5" style="width:70px"></td><td><b>${h(A(c.atleta_id)?.nome)}</b><br><span class="small mute">${h(tag(A(c.atleta_id)))}${c.prefAntes?(c.antes?" · antes do treino":" · sem espaço antes do treino"):""}</span></td><td class="small">${h(c.rotulo)}</td><td class="small">${h(nomeP(c.fisio_id))}</td></tr>`).join("")}</tbody></table>`:`<p class="empty">Nenhum atendimento a propor para este dia.</p>`}
+    ${G.fora.length?`<h3 style="margin-top:14px">Ficam na lista de espera (${G.fora.length})</h3>${G.fora.map(c=>`<div class="small" style="padding:3px 0"><b>${h(A(c.atleta_id)?.nome)}</b> <span class="mute">${h(tag(A(c.atleta_id)))}</span> — ${h(c.motivo)}</div>`).join("")}`:""}
+    <p class="small mute">Fica guardada como rascunho; só é publicada depois de aprovada pelo Carlos. Não são retirados atendimentos já marcados.</p>`,
+    G.feitos.length ? async()=>{ const o=fd(); const l=[]; G.feitos.forEach((c,i)=>{ if(!o["inc_"+i]) return; l.push({c,ini:hm(o["h_"+i]||fHM(c.ini)),dur:+o["d_"+i]||c.dur}); });
+      if(!l.length) return toast("Nenhum atendimento selecionado.");
+      const occ={}; S.marcacoes.filter(m=>diaDe(m.inicio)===data&&m.estado!=="cancelada").forEach(m=>{ const i=minDe(m.inicio); (occ[m.fisio_id]=occ[m.fisio_id]||[]).push([i,i+(+m.duracao_min||15)]); });
+      for (const x of l){ const f=x.c.fisio_id; if((occ[f]||[]).some(([a,b])=>x.ini<b&&x.ini+x.dur>a)) return toast(`Sobreposição às ${fHM(x.ini)} (${nomeP(f).split(" ")[0]}). Ajuste a hora.`); (occ[f]=occ[f]||[]).push([x.ini,x.ini+x.dur]); }
+      await run(()=>store.criarPropostas(l.map(x=>({atleta_id:x.c.atleta_id,episodio_id:x.c.episodio_id,pedido_id:x.c.pedido_id,fisio_id:x.c.fisio_id,inicio:new Date(`${data}T${fHM(x.ini)}`).toISOString(),duracao_min:x.dur,proposta:true,notas:x.c.rotulo}))),`Proposta guardada (${l.length}). Falta a aprovação do Carlos.`); } : null, "Guardar proposta");
+  document.getElementById("gDia")?.addEventListener("change",e=>{ fecharModal(); formGerar(e.target.value); }); }
+function formAgendaConfig(){ const fis=S.perfis.filter(p=>["fisio","admin"].includes(p.papel)&&p.ativo!==false);
+  const exNome = e => e.fisio_id?nomeP(e.fisio_id):"Todos";
+  modal("Horários e regras da agenda", `<h3>Horários dos fisioterapeutas</h3>${(S.horarios||[]).slice().sort((a,b)=>a.dia_semana-b.dia_semana).map(x=>`<div class="row small" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span><b>${h(nomeP(x.fisio_id))}</b> — ${DIAS_S[x.dia_semana]} ${h(String(x.inicio).slice(0,5))}–${h(String(x.fim).slice(0,5))}</span><button type="button" class="btn s d" data-act="cfg-del" data-t="horarios_fisio" data-id="${h(x.id)}">Remover</button></div>`).join("")||`<p class="empty">Sem horários.</p>`}
+    <button type="button" class="btn s" data-act="cfg-add-hor" style="margin-top:6px">Adicionar horário</button>
+    <h3 style="margin-top:16px">Ausências, férias, feriados e dias extra</h3>${(S.excecoes||[]).filter(e=>e.data_ate>=hoje()).map(e=>`<div class="row small" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span>${e.tipo==="extra"?chip("apto","Dia extra"):chip("recusado","Ausência")} <b>${h(exNome(e))}</b> — ${fDc(e.data_de)}${e.data_ate!==e.data_de?" a "+fDc(e.data_ate):""}${e.inicio?` ${h(String(e.inicio).slice(0,5))}–${h(String(e.fim).slice(0,5))}`:" (dia inteiro)"}${e.motivo?" · "+h(e.motivo):""}</span><button type="button" class="btn s d" data-act="cfg-del" data-t="agenda_excecoes" data-id="${h(e.id)}">Remover</button></div>`).join("")||`<p class="empty">Nenhuma.</p>`}
+    <button type="button" class="btn s" data-act="cfg-add-exc" style="margin-top:6px">Adicionar ausência ou dia extra</button>
+    <h3 style="margin-top:16px">Treinos por equipa</h3><p class="small mute">Quando o atleta consegue treinar, a proposta tenta marcá-lo antes do treino. Nunca o marca durante o treino.</p>${(S.treinos||[]).slice().sort((a,b)=>nomeEq(EQ(a.equipa_id)).localeCompare(nomeEq(EQ(b.equipa_id)))||a.dia_semana-b.dia_semana).map(t=>`<div class="row small" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0"><span><b>${h(nomeEq(EQ(t.equipa_id)))}</b> — ${DIAS_S[t.dia_semana]} ${h(String(t.inicio).slice(0,5))}–${h(String(t.fim).slice(0,5))}</span><button type="button" class="btn s d" data-act="cfg-del" data-t="treinos" data-id="${h(t.id)}">Remover</button></div>`).join("")||`<p class="empty">Sem treinos.</p>`}
+    <button type="button" class="btn s" data-act="cfg-add-tr" style="margin-top:6px">Adicionar treino</button>
+    <h3 style="margin-top:16px">Regras</h3><p class="small">Intervalo entre atendimentos: <b>${+(S.config?.intervalo_min||0)} min</b> <button type="button" class="btn s" data-act="cfg-int">Alterar</button></p>
+    <p class="small">Restrições por fisioterapeuta: ${fis.map(p=>`${h(p.nome)}${(p.modalidades_excluidas||[]).length?` — não atende ${h(p.modalidades_excluidas.map(m=>MODS[m]).join(", "))}`:""}${p.aprova_agendas?" — aprova as agendas":""}`).join("; ")} <span class="mute">(altera-se em Utilizadores)</span></p>`, null); }
 function textoWhats(){
   const T=hoje(); const ate=F.agenda==="hoje"?T:F.agenda==="amanha"?addD(T,1):addD(T,6); const de=F.agenda==="amanha"?addD(T,1):T;
-  const l=S.marcacoes.filter(m=>{const d=diaDe(m.inicio);return d>=de&&d<=ate&&m.estado==="marcada"&&(F.agendaFisio==="todas"||m.fisio_id===S.me.id);}).sort((a,b)=>a.inicio.localeCompare(b.inicio));
-  if(!l.length) return "Sem atendimentos marcados.";
-  return [...new Set(l.map(m=>diaDe(m.inicio)))].map(d=>`*Fisioterapia FSC – ${diaSem(d)} ${fDc(d)}*\n`+l.filter(m=>diaDe(m.inicio)===d).map(m=>{const a=A(m.atleta_id);
-    return `${hora(m.inicio)} ${a?.nome} (${tag(a)}) – ${nomeP(m.fisio_id).split(" ")[0]}`;}).join("\n")).join("\n\n");
+  const l=S.marcacoes.filter(m=>{const d=diaDe(m.inicio);return d>=de&&d<=ate&&m.estado==="marcada"&&!m.proposta&&(F.agendaFisio==="todas"||m.fisio_id===S.me.id);}).sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  if(!l.length) return "Sem atendimentos marcados (as propostas por aprovar não entram).";
+  return [...new Set(l.map(m=>diaDe(m.inicio)))].map(d=>`FISIOTERAPIA — ${diaSem(d).toUpperCase()} ${fDc(d)}\n\n`+l.filter(m=>diaDe(m.inicio)===d).map(m=>{const a=A(m.atleta_id);
+    return `${hora(m.inicio).replace(":","h")} — ${a?.nome} — ${tag(a)}`;}).join("\n")).join("\n\n");
 }
 
 V.atletas = () => {
@@ -978,6 +1080,21 @@ document.addEventListener("click", async ev => {
   if (act==="importar") return formImportar();
   if (act==="editar-pedido") return formPedido(S.pedidos.find(p=>p.id===id));
   if (act==="triar") return formTriagem(id);
+  if (act==="gerar-agenda") return formGerar();
+  if (act==="agenda-config") return formAgendaConfig();
+  if (act==="aprovar-agenda"){ const n=S.marcacoes.filter(m=>m.proposta&&diaDe(m.inicio)===id).length; return modal(`Aprovar agenda — ${diaSem(id)} ${fDc(id)}`, `<p>As <b>${n}</b> marcações propostas passam a valer e os diretores das equipas são notificados na plataforma.</p>`, async()=>{ await run(()=>store.aprovarAgenda(id),"Agenda aprovada e publicada."); },"Aprovar e publicar"); }
+  if (act==="descartar-prop") return modal(`Descartar proposta — ${diaSem(id)} ${fDc(id)}`, `<p>As marcações propostas (ainda não aprovadas) deste dia são apagadas. As marcações aprovadas não são afetadas.</p>`, async()=>{ await run(()=>store.apagarPropostas(id),"Proposta descartada."); },"Descartar");
+  if (act==="ler-notif") return run(()=>store.lerNotificacoes(),null);
+  if (act==="cfg-del"){ const t=b.dataset.t; await run(()=>store.cfgApagar(t,id),"Removido."); return formAgendaConfig(); }
+  if (act==="cfg-add-hor"){ const fis=S.perfis.filter(p=>["fisio","admin"].includes(p.papel)&&p.ativo!==false); return modal("Adicionar horário", `<label>Fisioterapeuta</label><select name="fisio_id">${opts(Object.fromEntries(fis.map(p=>[p.id,p.nome])),"")}</select><label>Dia da semana</label><select name="dia">${opts(Object.fromEntries(DIAS_S.map((d,i)=>[i,d])),"2")}</select><div class="f2"><div><label>Início</label><input type="time" name="ini" value="18:30"></div><div><label>Fim</label><input type="time" name="fim" value="21:30"></div></div>`,
+    async()=>{ const o=fd(); if(!o.ini||!o.fim||o.fim<=o.ini) return toast("Horas inválidas."); await run(()=>store.cfgInserir("horarios_fisio",{fisio_id:o.fisio_id,dia_semana:+o.dia,inicio:o.ini,fim:o.fim}),"Horário adicionado."); formAgendaConfig(); }); }
+  if (act==="cfg-add-exc"){ const fis=S.perfis.filter(p=>["fisio","admin"].includes(p.papel)&&p.ativo!==false); return modal("Ausência ou dia extra", `${radios("tipo",{ausencia:"Ausência / férias / feriado",extra:"Dia ou horário extra"},"ausencia")}<label>Fisioterapeuta</label><select name="fisio_id">${opts(Object.fromEntries(fis.map(p=>[p.id,p.nome])),"","Todos (ex.: feriado)")}</select>
+    <div class="f2"><div><label>De</label><input type="date" name="de" value="${hoje()}"></div><div><label>Até</label><input type="date" name="ate" value="${hoje()}"></div></div><div class="f2"><div><label>Hora início <span class="mute small">(ausência: vazio = dia inteiro)</span></label><input type="time" name="ini"></div><div><label>Hora fim</label><input type="time" name="fim"></div></div><label>Motivo</label><input name="motivo" placeholder="ex.: férias, feriado municipal">`,
+    async()=>{ const o=fd(); if(!o.de||!o.ate||o.ate<o.de) return toast("Datas inválidas."); if(o.tipo==="extra"&&(!o.fisio_id||!o.ini||!o.fim||o.fim<=o.ini)) return toast("No dia extra indique o fisioterapeuta e as horas."); if((o.ini&&!o.fim)||(!o.ini&&o.fim)||(o.ini&&o.fim<=o.ini)) return toast("Horas inválidas.");
+      await run(()=>store.cfgInserir("agenda_excecoes",{tipo:o.tipo,fisio_id:o.fisio_id||null,data_de:o.de,data_ate:o.ate,inicio:o.ini||null,fim:o.fim||null,motivo:o.motivo||null}),"Registado."); formAgendaConfig(); }); }
+  if (act==="cfg-add-tr") return modal("Adicionar treino", `<label>Equipa</label><select name="equipa_id">${optsEquipas("","Escolha")}</select><label>Dia da semana</label><select name="dia">${opts(Object.fromEntries(DIAS_S.map((d,i)=>[i,d])),"2")}</select><div class="f2"><div><label>Início</label><input type="time" name="ini" value="19:00"></div><div><label>Fim</label><input type="time" name="fim" value="20:30"></div></div>`,
+    async()=>{ const o=fd(); if(!o.equipa_id||!o.ini||!o.fim) return toast("Preencha equipa e horas."); await run(()=>store.cfgInserir("treinos",{equipa_id:o.equipa_id,dia_semana:+o.dia,inicio:o.ini,fim:o.fim}),"Treino adicionado."); formAgendaConfig(); });
+  if (act==="cfg-int") return modal("Intervalo entre atendimentos", `<label>Minutos</label><input type="number" name="v" min="0" max="30" step="5" value="${+(S.config?.intervalo_min||0)}">`, async()=>{ const o=fd(); await run(()=>store.cfgIntervalo(+o.v||0),"Intervalo atualizado."); formAgendaConfig(); });
   if (act==="confirmar"){ const p=S.pedidos.find(x=>x.id===id); return modal(`Atualizar estado — ${A(p.atleta_id).nome}`, `<p class="small mute">${h(p.localizacao)} · pedido de ${fD(p.criado_em.slice(0,10))}</p>
     <label>Situação atual do atleta</label>${radios("opcao",CONF,"")}<label>Nota <span class="mute small">(facultativo)</span></label><input name="nota" placeholder="ex.: já treina sem dor desde sábado">
     <p class="small mute">«Já não apresenta queixas» fecha o pedido como resolução comunicada por si — não é uma alta clínica. As outras opções mantêm o atleta na lista com a data de entrada original.</p>`,
@@ -1059,9 +1176,11 @@ document.addEventListener("click", async ev => {
     <label>Perfil</label><select name="papel">${opts(PAPEL,p.papel)}</select>
     <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="acesso_global" value="1" ${p.acesso_global?"checked":""} style="width:auto;min-height:0;margin-top:3px"><span>Acesso a todas as equipas <span class="mute small">(diretora geral / secretaria — nunca vê dados clínicos)</span></span></label>
     <label>Equipas a cargo (diretores)</label>${Object.entries(MODS).map(([m,t])=>{ const ix=e=>{const i=(ESCALOES[m]||[]).indexOf(e); return i<0?99:i;}; const l=(S.equipas||[]).filter(q=>q.modalidade===m&&q.ativo).sort((x,y)=>ix(x.escalao)-ix(y.escalao)||x.escalao.localeCompare(y.escalao)||x.nome.localeCompare(y.nome)); const sel=equipasDe(p).map(q=>q.id); return l.length?`<div class="small mute" style="margin:8px 0 2px">${h(t)}</div><div class="opts">${l.map(q=>`<label><input type="checkbox" name="equipas" value="${h(q.id)}" ${sel.includes(q.id)?"checked":""}>${h(q.escalao+(q.nome&&q.nome!=="A"?" "+q.nome:""))}</label>`).join("")}</div>`:""; }).join("")}
-    <label><input type="checkbox" name="gere_encomendas" value="1" ${p.gere_encomendas?"checked":""} style="width:auto;min-height:0"> Faz as encomendas de material (secretaria)</label>`,
+    <label><input type="checkbox" name="gere_encomendas" value="1" ${p.gere_encomendas?"checked":""} style="width:auto;min-height:0"> Faz as encomendas de material (secretaria)</label>
+    <label><input type="checkbox" name="aprova_agendas" value="1" ${p.aprova_agendas?"checked":""} style="width:auto;min-height:0"> Aprova e publica as agendas (fisioterapeuta responsável)</label>
+    <label>Modalidades que este fisioterapeuta não atende</label>${checks("modalidades_excluidas",Object.keys(MODS),p.modalidades_excluidas||[])}`,
     async()=>{const o=fd(); if(!o.nome) return toast("Indique o nome."); if(!p.id&&!store.demo&&(!o.username||!o.password)) return toast("Indique utilizador e palavra-passe.");
-      await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:null,escaloes:[],acesso_global:o.papel==="diretor"&&!!o.acesso_global,equipas:o.papel==="diretor"&&!o.acesso_global?arr(o.equipas):[],gere_encomendas:!!o.gere_encomendas}),"Utilizador guardado.");}); }
+      await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:null,escaloes:[],acesso_global:o.papel==="diretor"&&!!o.acesso_global,equipas:o.papel==="diretor"&&!o.acesso_global?arr(o.equipas):[],gere_encomendas:!!o.gere_encomendas,aprova_agendas:o.papel!=="diretor"&&!!o.aprova_agendas,modalidades_excluidas:o.papel==="fisio"?arr(o.modalidades_excluidas):[]}),"Utilizador guardado.");}); }
   if (act==="equipas") return modal("Equipas", `<p class="small mute">Crie as equipas de cada escalão (A, B…). Desativar uma equipa retira o acesso dos diretores a essa equipa, mas mantém o histórico.</p>
     <table class="stack"><thead><tr><th>Equipa</th><th>Atletas</th><th>Estado</th><th></th></tr></thead><tbody>${(S.equipas||[]).slice().sort((a,b)=>(a.modalidade+a.escalao+a.nome).localeCompare(b.modalidade+b.escalao+b.nome)).map(q=>`<tr><td><b>${h(nomeEq(q))}</b></td><td>${S.atletas.filter(a=>a.equipa_id===q.id).length}</td><td>${q.ativo?"Ativa":chip("recusado","Inativa")}</td><td><button class="btn s" data-act="eq-ativo" data-id="${h(q.id)}">${q.ativo?"Desativar":"Ativar"}</button></td></tr>`).join("")}</tbody></table>
     <h3 style="margin-top:16px">Nova equipa</h3><div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,"")}</select></div><div><label>Escalão</label><input name="escalao" list="escsEq" placeholder="ex.: Juvenis"><datalist id="escsEq">${[...new Set(Object.values(ESCALOES).flat())].map(e=>`<option value="${h(e)}">`).join("")}</datalist></div></div>

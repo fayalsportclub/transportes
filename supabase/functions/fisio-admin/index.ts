@@ -34,6 +34,8 @@ Deno.serve(async (req) => {
       escaloes: b.papel === "diretor" && Array.isArray(b.escaloes) ? b.escaloes.map(String) : [],
       gere_encomendas: b.gere_encomendas === true,
       acesso_global: b.papel === "diretor" && b.acesso_global === true,
+      aprova_agendas: b.papel !== "diretor" && b.aprova_agendas === true,
+      modalidades_excluidas: b.papel === "fisio" && Array.isArray(b.modalidades_excluidas) ? b.modalidades_excluidas.filter((m: string) => MODS.includes(m)) : [],
     });
     // Equipas do diretor (substitui a lista completa)
     const gravarEquipas = async (id: string) => {
