@@ -135,9 +135,12 @@ const TECIDOS = ["Músculo/tendão","Ligamento/cápsula articular","Osso","Carti
 const TECNICAS = ["Avaliação","Terapia manual","Massagem","Exercício terapêutico","Fortalecimento","Treino propriocetivo","Alongamentos","Crioterapia","Termoterapia","Eletroterapia/TENS","Ultrassom","Ligadura funcional","Kinesio tape","Agulhamento seco","Educação/aconselhamento","Encaminhamento médico"];
 const CRITERIOS = ["Sem dor em esforço","Amplitude de movimento completa","Força simétrica (≥90% do lado são)","Testes funcionais da modalidade superados","Treino integral sem sintomas","Atleta confiante no regresso","Autorização médica (quando aplicável)"];
 const DISP = {por_avaliar:"Por avaliar",indisponivel:"Indisponível",condicionado:"Treino condicionado",apto:"Apto"};
-const CAP = {normal:"Treina normalmente",limitado:"Treina com limitações",nao_treina:"Não consegue treinar"};
-const EVO = {melhorar:"A melhorar",igual:"Sem alterações",piorar:"A piorar"};
-const CTX = {treino:"Treino",jogo:"Jogo",fora_clube:"Fora do clube",desconhecido:"Desconhecido"};
+const CAP = {normal:"Treina normalmente",limitado:"Treina com limitações",nao_treina:"Não consegue treinar",diarias:"Limitações no dia a dia",desconhecido:"Não sei"};
+const EVO = {melhorar:"A melhorar",igual:"Sem alterações",piorar:"A piorar",desconhecida:"Não sei"};
+const CTX = {treino:"Treino",jogo:"Jogo",fora_clube:"Fora do desporto / fora do clube",desconhecido:"Não sei"};
+const MEC_P = {contacto:"Com contacto (pancada, choque)",sem_contacto:"Sem contacto (torção, arranque)",progressivo:"Foi aparecendo aos poucos",recorrencia:"Já tinha tido antes",desconhecido:"Não sei"};
+const MEMBRO_INF = ["Anca/virilha","Coxa","Joelho","Perna","Tornozelo","Pé"];
+const locDe = (r,l) => r ? r+(l&&!["na","central","bilateral"].includes(l)?" "+LADO[l].toLowerCase():l==="bilateral"?" (ambos os lados)":"") : "";
 const MEC = {contacto:"Traumática com contacto",sem_contacto:"Traumática sem contacto",sobrecarga:"Sobrecarga/uso repetido",desconhecido:"Desconhecido"};
 const LADO = {esquerdo:"Esquerdo",direito:"Direito",bilateral:"Bilateral",central:"Central",na:"N/A"};
 const CATMAT = {consumivel:"Consumível",ligaduras:"Ligaduras/tape",medicacao_topica:"Géis/cremes",equipamento:"Equipamento",exercicio:"Material de exercício",outro:"Outro"};
@@ -579,7 +582,7 @@ function cartaoPedido(p,FE){ const a=A(p.atleta_id);
   const linha = (k,v) => v===undefined||v===null||v==="" ? "" : `<div><span class="mute small">${k}</span><br>${h(v)}</div>`;
   return `<div class="card"><h3><span>${nomeAt(a)} <span class="mute small">${h(tag(a))}</span></span><span class="row">${p.estado==="pendente"&&FE?posChip(FE,p):""}${p.estado==="pendente"?chip("",diasEsp(p)+(diasEsp(p)===1?" dia":" dias")+" em espera"):""}${p.estado==="pendente"?(p.triagem?chip("f-tratamento",clin()?TRI[p.triagem]:TRI_DIR[p.triagem]):chip("pendente","Por triar")):""}${p.estado==="pendente"&&(p.dor==null||!p.capacidade||!p.evolucao)?chip("upd","Dados por completar"):""}${estadoLink(p)}${p.prioridade==="urgente"?chip("urgente","Prioritário"):""}${p.pedido_celere?chip("","Avaliação célere pedida"):""}${chip(p.estado,PED_EST[p.estado])}</span></h3>
   <div class="grid g3 small">${linha("Localização da queixa",p.localizacao)}${linha("Data de início",fD(p.data_inicio))}${linha("Contexto",CTX[p.contexto])}
-  ${linha("Dor (0–10)",p.dor)}${linha("Edema/inchaço",p.edema==null?"":p.edema?"Sim":"Não")}${linha("Limitação do movimento",p.limitacao)}
+  ${linha("Como aconteceu",MEC_P[p.mecanismo])}${linha("Dor (0–10)",p.dor)}${linha("Edema/inchaço",p.edema==null?"":p.edema?"Sim":"Não")}${linha("Nódoa negra",p.equimose==null?"":p.equimose?"Sim":"Não")}${linha("Dificuldade em apoiar/andar",p.apoio_dificuldade==null?"":p.apoio_dificuldade?"Sim":"Não")}${linha("Limitação do movimento",p.limitacao)}
   ${linha("Capacidade funcional",CAP[p.capacidade])}${linha("Evolução",EVO[p.evolucao])}${linha("Avaliação/tratamento anterior",p.avaliado_antes?("Sim — "+(p.tratamento_previo||"")):p.avaliado_antes===false?"Não":"")}</div>
   ${p.como_surgiu?`<p class="small"><span class="mute">Como surgiu:</span> ${h(p.como_surgiu)}</p>`:""}${p.observacoes?`<p class="small"><span class="mute">Observações:</span> ${h(p.observacoes)}</p>`:""}
   ${p.estado==="pendente"&&p.triagem==="info"?`<div class="warn"><b>Informação pedida pelo fisioterapeuta${p.info_pedida_em?" ("+fD(p.info_pedida_em.slice(0,10))+")":""}:</b> ${h(p.info_pedida||"")}<div class="row" style="margin-top:8px"><button class="btn s p" data-act="resp-info" data-id="${h(p.id)}">Responder</button></div></div>`:""}
@@ -798,31 +801,44 @@ function formPedido(p={}){
    <div class="f2"><div><label>Modalidade</label><select name="n_modalidade">${opts(S.me.papel==="diretor"&&S.me.modalidade?{[S.me.modalidade]:MODS[S.me.modalidade]}:MODS,S.me.modalidade||"","Escolha")}</select></div>
    <div><label>Escalão</label><input name="n_escalao" list="escsN" placeholder="ex.: Juvenis"><datalist id="escsN">${[...new Set(Object.values(ESCALOES).flat())].map(e=>`<option value="${h(e)}">`).join("")}</datalist></div></div>
    <label>Contacto (atleta ou encarregado)</label><input name="n_contacto" inputmode="tel" placeholder="9xx xxx xxx"></div>
-  <div class="f2"><div><label>Localização da queixa</label><input name="localizacao" required value="${h(p.localizacao||"")}" placeholder="ex.: tornozelo direito"></div>
-  <div><label>Data de início</label><input type="date" name="data_inicio" value="${h(p.data_inicio||"")}" max="${hoje()}"></div></div>
+  ${p.id?"":`<label style="margin-top:12px;display:flex;gap:8px;align-items:flex-start;background:var(--fsc2);border-radius:8px;padding:10px"><input type="checkbox" name="enviar_link" id="pLink" value="1" style="width:auto;min-height:0;margin-top:3px"><span>O atleta/encarregado preenche os sintomas<br><span class="small mute">Basta o nome do atleta: é criado um link de 48 h, de uso único, para lhe enviar.</span></span></label>`}
+  <div id="pSint">
+  <div class="f2"><div><label>Zona do corpo *</label><select name="regiao">${opts(Object.fromEntries(REGIOES.map(r=>[r,r])),p.regiao||"","Escolha")}</select>${p.localizacao&&!p.regiao&&!/por especificar/i.test(p.localizacao)?`<span class="small mute">Registado: ${h(p.localizacao)}</span>`:""}</div>
+  <div><label>Desde quando? *</label><input type="date" name="data_inicio" value="${h(p.data_inicio||"")}" max="${hoje()}"></div></div>
+  <label>Lado *</label>${radios("lado",LADO,p.lado||"")}
+  <label>Consegue treinar? *</label>${radios("capacidade",CAP,p.capacidade)}
+  <label>Desde que começou, está… *</label>${radios("evolucao",EVO,p.evolucao)}
+  <label>Dor de 0 a 10 <span class="mute small">(facultativo — deixe em branco se não souber)</span></label>${escala("dor",p.dor)}
+  <details ${p.contexto||p.mecanismo||p.como_surgiu||p.edema!=null||p.equimose!=null||p.limitacao||p.avaliado_antes!=null||p.observacoes?"open":""} style="margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:4px 12px 10px"><summary style="cursor:pointer;font-weight:600;padding:8px 0">Mais detalhes <span class="mute small">(facultativo)</span></summary>
   <label>Onde aconteceu</label>${radios("contexto",CTX,p.contexto)}
-  <label>Como surgiu a lesão/queixa</label><textarea name="como_surgiu">${h(p.como_surgiu||"")}</textarea>
-  <label>Dor (0 a 10)</label>${escala("dor",p.dor)}
-  <div class="f2"><div><label>Edema/inchaço</label>${radios("edema",{true:"Sim",false:"Não"},p.edema==null?"":String(p.edema))}</div><div><label>Limitação do movimento</label><input name="limitacao" value="${h(p.limitacao||"")}"></div></div>
-  <label>Capacidade funcional</label>${radios("capacidade",CAP,p.capacidade)}
-  <label>Evolução dos sintomas</label>${radios("evolucao",EVO,p.evolucao)}
-  <label>Já foi avaliado ou realizou algum tratamento?</label>${radios("avaliado_antes",{false:"Não",true:"Sim"},p.avaliado_antes==null?"":String(p.avaliado_antes))}
+  <label>Como aconteceu</label>${radios("mecanismo",MEC_P,p.mecanismo)}
+  <label>Descrição breve</label><textarea name="como_surgiu" placeholder="ex.: torceu o pé ao cair de um salto">${h(p.como_surgiu||"")}</textarea>
+  <div class="f2"><div><label>Inchaço</label>${radios("edema",{true:"Sim",false:"Não"},p.edema==null?"":String(p.edema))}</div><div><label>Nódoa negra</label>${radios("equimose",{true:"Sim",false:"Não"},p.equimose==null?"":String(p.equimose))}</div></div>
+  <div id="pApoio" ${MEMBRO_INF.includes(p.regiao)?"":"hidden"}><label>Dificuldade em apoiar o pé ou a andar</label>${radios("apoio_dificuldade",{true:"Sim",false:"Não"},p.apoio_dificuldade==null?"":String(p.apoio_dificuldade))}</div>
+  <label>Movimentos que custam</label><input name="limitacao" value="${h(p.limitacao||"")}" placeholder="ex.: dói ao subir escadas">
+  <label>Já foi visto por médico ou fez tratamento?</label>${radios("avaliado_antes",{false:"Não",true:"Sim"},p.avaliado_antes==null?"":String(p.avaliado_antes))}
   <input name="tratamento_previo" placeholder="Se sim, qual e onde" value="${h(p.tratamento_previo||"")}" style="margin-top:6px">
-  <label>Observações adicionais</label><textarea name="observacoes">${h(p.observacoes||"")}</textarea>
+  <label>Observações</label><textarea name="observacoes">${h(p.observacoes||"")}</textarea>
+  </details></div>
   <label>Próximo compromisso competitivo <span class="mute small">(facultativo)</span></label><input name="proximo_compromisso" placeholder="Ex.: jogo sábado, 7/12" value="${h(p.proximo_compromisso||"")}">
   <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" name="pedido_celere" value="1" ${p.pedido_celere?"checked":""} style="width:auto;min-height:0;margin-top:3px"><span>Pedir avaliação célere por necessidade competitiva <span class="mute small">— é informação para o fisioterapeuta; não altera a posição na lista.</span></span></label>
   ${clin()?`<label>Prioridade clínica</label>${radios("prioridade",{normal:"Normal",urgente:"Prioritária"},p.prioridade||"normal")}`:""}
   <p class="small" style="background:#fdecea;border-radius:8px;padding:8px 10px;margin-top:12px">⚠️ Em caso de traumatismo grave, deformidade, perda de sensibilidade, dor muito intensa ou pancada na cabeça com sintomas, <b>não aguarde pela fisioterapia</b>: procure assistência médica (urgência ou 112).</p>
-  ${p.id?"":`<label style="margin-top:14px;display:flex;gap:8px;align-items:flex-start;background:var(--fsc2);border-radius:8px;padding:10px"><input type="checkbox" name="enviar_link" value="1" style="width:auto;min-height:0;margin-top:3px"><span>Enviar formulário ao atleta/encarregado para completar os sintomas<br><span class="small mute">Basta o nome do atleta; a queixa e os sintomas são preenchidos por ele (link de 48 h, uso único).</span></span></label>`}`,
-  async () => { const o = fd(); if(!(o.atleta_id||o.atleta_nome)) return toast("Erro: indique o atleta."); if(!o.localizacao && !o.enviar_link) return toast("Erro: indique a localização da queixa (ou ative o envio do formulário ao atleta)."); if(!o.localizacao) o.localizacao="Por especificar";
-    const dados = {atleta_id:o.atleta_id,localizacao:o.localizacao,data_inicio:nul(o.data_inicio),contexto:nul(o.contexto),como_surgiu:o.como_surgiu,dor:o.dor===undefined?null:+o.dor,
-      edema:o.edema===undefined?null:o.edema==="true",limitacao:o.limitacao,capacidade:nul(o.capacidade),evolucao:nul(o.evolucao),avaliado_antes:o.avaliado_antes===undefined?null:o.avaliado_antes==="true",
+`,
+  async () => { const o = fd(); if(!(o.atleta_id||o.atleta_nome)) return toast("Erro: indique o atleta.");
+    if (!p.id && !o.enviar_link){ const f=[["regiao","zona do corpo"],["lado","lado"],["data_inicio","desde quando"],["capacidade","se consegue treinar"],["evolucao","evolução"]].filter(([k])=>!o[k]).map(x=>x[1]); if(f.length) return toast("Falta indicar: "+f.join(", ")+" (ou marque que o atleta preenche)."); }
+    const bool = v => v===undefined||v===""?null:v==="true";
+    o.localizacao = locDe(o.regiao,o.lado) || p.localizacao || "Por especificar";
+    const dados = {atleta_id:o.atleta_id,regiao:nul(o.regiao),lado:nul(o.lado),localizacao:o.localizacao,data_inicio:nul(o.data_inicio),contexto:nul(o.contexto),mecanismo:nul(o.mecanismo),como_surgiu:o.como_surgiu,dor:o.dor===undefined||o.dor===""?null:+o.dor,
+      edema:bool(o.edema),equimose:bool(o.equimose),apoio_dificuldade:MEMBRO_INF.includes(o.regiao)?bool(o.apoio_dificuldade):null,limitacao:o.limitacao,capacidade:nul(o.capacidade),evolucao:nul(o.evolucao),avaliado_antes:bool(o.avaliado_antes),
       tratamento_previo:o.tratamento_previo,observacoes:o.observacoes,pedido_celere:!!o.pedido_celere,proximo_compromisso:nul(o.proximo_compromisso)};
     if (clin()) dados.prioridade = o.prioridade||"normal";
     if (p.id) { if(!o.atleta_id) return toast("Erro: escolha o atleta da lista."); return run(()=> store.demo ? Object.assign(p,dados) : store.sb.from("pedidos").update(dados).eq("id",p.id).then(r=>{if(r.error) throw r.error;}), "Pedido atualizado."); }
     const novo = { nome:o.atleta_nome, modalidade:o.n_modalidade||"", escalao:o.n_escalao||"", contacto:o.n_contacto||"" };
     if (o.enviar_link) dados._link = true;
     return gravarPedidoNovo(dados, o.atleta_id ? null : novo); }, p.id?"Guardar":"Enviar pedido");
+  const rg=document.querySelector("#mf [name=regiao]"), ap=document.getElementById("pApoio"); rg?.addEventListener("change",()=>{ if(ap) ap.hidden=!MEMBRO_INF.includes(rg.value); });
+  const lk=document.getElementById("pLink"), si=document.getElementById("pSint"); lk?.addEventListener("change",()=>{ si.hidden=lk.checked; });
   const inp=document.getElementById("pNome"), hid=document.getElementById("pAtId"), sug=document.getElementById("pSug"), nv=document.getElementById("pNovo");
   const desenha = () => { const q=inp.value.trim(); if(hid.value){ sug.innerHTML=""; nv.hidden=true; return; }
     const l = q.length<2 ? [] : S.atletas.filter(a=>normNome(a.nome).includes(normNome(q))).concat(parecidos(q,.7)).filter((a,i,arr)=>arr.indexOf(a)===i).slice(0,6);
