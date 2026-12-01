@@ -45,7 +45,7 @@ main{padding:24px clamp(14px,3vw,40px) 60px;max-width:1240px;width:100%}
 .demo{background:var(--ambbg);border:1px solid #e3c77a;color:var(--ink);border-radius:8px;padding:8px 12px;font-size:14px;margin-bottom:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
 .card>h3{margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
-.grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .kpi b{display:block;font:700 clamp(28px,4vw,40px)/1 "Barlow Semi Condensed",Barlow,sans-serif}.kpi span{color:var(--mute);font-size:14px}
@@ -85,7 +85,7 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 .ep{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
 .ep.alta{opacity:.85;background:light-dark(#fafbfa,#141a16)}
 .ep header{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
-.tl{border-left:3px solid var(--fsc2);margin:10px 0 0 6px;padding-left:14px}
+.tl{border-left:3px solid var(--fsc2);margin:10px 0 0 6px;padding-left:14px}.tl .chip{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 .tl>div{margin:0 0 12px;position:relative}.tl>div:before{content:"";position:absolute;left:-21px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--fsc)}
 .soap{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 6px;font-size:14px;margin-top:4px}.soap b{color:var(--fsc)}
 .day{font:700 17px "Barlow Semi Condensed",Barlow,sans-serif;margin:14px 0 6px;color:var(--fsc)}
@@ -101,7 +101,7 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 pre.wa{white-space:pre-wrap;background:var(--fsc2);border-radius:8px;padding:12px;font:15px/1.5 Barlow,sans-serif;max-height:50vh;overflow:auto}
 .login{max-width:380px;margin:12vh auto;background:var(--panel);padding:28px;border-radius:14px;border:1px solid var(--line)}
 @media(max-width:900px){.app{grid-template-columns:1fr}nav.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:10px}
- .brand{padding:4px 8px;width:100%}.me{width:100%;margin:0}nav.side a{padding:8px 10px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.g2,.g3{grid-template-columns:1fr}}
+ .brand{padding:4px 8px;width:100%}.me{width:100%;margin:0}nav.side a{padding:8px 10px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.g2,.g3,.g21{grid-template-columns:1fr}}
 @media(max-width:600px){.f2{grid-template-columns:1fr}.bar{grid-template-columns:100px minmax(0,1fr) 34px}h1{font-size:26px}
  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
  .scale{grid-template-columns:repeat(6,minmax(0,1fr))}}
@@ -242,6 +242,9 @@ const diaDe = ts => iso(new Date(ts));
 const idade = s => s ? Math.floor(dias(s)/365.25) : null;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now());
 const gravidade = d => d <= 3 ? "Mínima (1–3 d)" : d <= 7 ? "Ligeira (4–7 d)" : d <= 28 ? "Moderada (8–28 d)" : "Grave (>28 d)";
+const pl = (n, um, varios) => `${n} ${n===1?um:varios}`;
+const DIAG_PH = "Em tratamento — região e diagnóstico por atualizar";
+const diagTxt = e => !e.diagnostico ? "sem diagnóstico" : e.diagnostico===DIAG_PH ? "diagnóstico por atualizar" : e.diagnostico;
 const chip = (cls, txt) => `<span class="chip ${h(cls)}">${h(txt)}</span>`;
 const opts = (obj, sel, vazio) => (vazio ? `<option value="">${h(vazio)}</option>` : "") +
   Object.entries(Array.isArray(obj) ? Object.fromEntries(obj.map(x=>[x,x])) : obj).map(([k,v]) => `<option value="${h(k)}" ${k===sel?"selected":""}>${h(v)}</option>`).join("");
@@ -867,10 +870,10 @@ V.atleta = () => {
   return `<div class="top"><div><a href="#atletas" data-nav="atletas" class="small">← Atletas</a><h1>${h(a.nome)}</h1>
   <p>${h(modN(a.modalidade))} · ${h(a.escalao)}${a.data_nascimento?` · ${idade(a.data_nascimento)} anos`:""}${a.contacto_ee?` · Contacto: ${h(a.contacto_ee)}`:""}</p>${st?`<div style="margin-top:6px">${estadoCell(a.id)}</div>`:""}</div>
   <div class="row"><button class="btn" data-act="nova-marc" data-atleta-id="${h(a.id)}">Marcar sessão</button><button class="btn" data-act="abrir-ep" data-id="${h(a.id)}">Abrir processo</button><button class="btn" data-act="editar-atleta" data-id="${h(a.id)}">Dados</button></div></div>
-  ${porAtualizar(a)?`<p class="warn">Dados do atleta por atualizar: confirme modalidade e escalão em «Dados».</p>`:""}${!a.consentimento_data?`<p class="warn">Falta registar o consentimento do atleta/encarregado de educação para o tratamento de dados de saúde.</p>`:""}
-  <div class="grid g2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div>
+  ${porAtualizar(a)?`<p class="warn">Dados do atleta por atualizar: confirme modalidade e escalão em «Dados».</p>`:""}
+  <div class="grid g21"><div>
   ${historicoAtleta(a)}
-  <div class="card"><h3>Processos clínicos <span class="small mute">${eps.length} no total · ${eps.filter(e=>e.recidiva).length} recidiva(s)</span></h3>${eps.length?eps.map(cartaoEp).join(""):`<p class="empty">Sem processos registados.</p>`}</div>
+  <div class="card"><h3>Processos clínicos <span class="small mute">${eps.length} no total · ${pl(eps.filter(e=>e.recidiva||e.tipo_episodio==="recidiva").length,"recidiva","recidivas")}</span></h3>${eps.length?eps.map(cartaoEp).join(""):`<p class="empty">Sem processos registados.</p>`}</div>
   </div><div><div class="card"><h3>Ficha clínica <button class="btn s" data-act="ficha" data-id="${h(a.id)}">Editar</button></h3>
   ${ficha.length?ficha.map(([k,v])=>`<p class="small" style="margin:6px 0"><span class="mute">${h(k)}</span><br>${h(v)}</p>`).join(""):`<p class="empty small">Ficha por preencher (anamnese, antecedentes, alergias…).</p>`}</div>
   ${(()=>{const s_=assiduidade(S.marcacoes.filter(m=>m.atleta_id===a.id)); return `<div class="card"><h3>Assiduidade</h3>${s_.total?`<p style="margin:0"><b style="font:700 30px 'Barlow Semi Condensed',Barlow,sans-serif">${s_.pct}%</b> <span class="small mute">de presença em ${s_.total} marcação(ões)</span></p>
@@ -889,21 +892,21 @@ function historicoAtleta(a){
     if(p.estado==="aceite") ev.push({d,cls:"f-tratamento",t:"Processo clínico aberto",s:p.resposta||"",pid});
     if(p.estado==="recusado") ev.push({d,cls:"indisponivel",t:"Pedido encerrado",s:p.resposta||"",pid});
     if(p.estado==="sem_necessidade") ev.push({d,cls:"sem_necessidade",t:p.fecho_tipo==="resolucao_comunicada"?"Resolução comunicada pelo diretor":"Deixou de precisar de fisioterapia",s:p.resposta||"",pid}); });
-  epsDe(a.id).forEach(e=>{ ev.push({d:e.aberto_em,cls:"f-tratamento",t:`Lesão: ${e.regiao}${e.lado&&e.lado!=="na"?" "+(LADO[e.lado]||"").toLowerCase():""} — ${e.diagnostico||"sem diagnóstico"}`,s:[e.mecanismo?MEC[e.mecanismo]:"",(e.tratamento_tipos||[]).join(", ")].filter(Boolean).join(" · ")});
+  epsDe(a.id).forEach(e=>{ ev.push({d:e.aberto_em,cls:"f-tratamento",t:`Lesão: ${e.regiao}${e.lado&&e.lado!=="na"?" "+(LADO[e.lado]||"").toLowerCase():""} — ${diagTxt(e)}`,s:[e.mecanismo?MEC[e.mecanismo]:"",(e.tratamento_tipos||[]).join(", ")].filter(Boolean).join(" · ")});
     sesDe(e.id).forEach(x=>ev.push({d:(x.criado_em&&x.criado_em.slice(0,10)===x.data?x.criado_em:x.data+"T12:00"),cls:"apto",t:`${TIPO_AT[x.tipo_atendimento]||"Sessão"}${x.evolucao?" · "+({melhor:"▲ melhor",igual:"● igual",pior:"▼ pior"})[x.evolucao]:""}`,s:[nomeP(x.fisio_id),(x.tecnicas||[]).slice(0,5).join(", ")].filter(Boolean).join(" · ")}));
     if(e.estado==="alta") ev.push({d:e.alta_em,cls:e.alta_motivo&&e.alta_motivo!=="recuperado"?"sem_necessidade":"apto",t:(ALTA_MOT[e.alta_motivo]||"Alta")+` (${diasAus(e)} dias)`,s:e.alta_notas||""}); });
   S.marcacoes.filter(m=>m.atleta_id===a.id&&["faltou","atrasado_nao_atendido","cancelada"].includes(m.estado)).forEach(m=>ev.push({d:diaDe(m.inicio),cls:m.estado==="cancelada"?"recusado":"indisponivel",t:MARC[m.estado],s:`marcação das ${hora(m.inicio)} com ${nomeP(m.fisio_id)}`}));
   ev.forEach(x=>{ x.d=String(x.d||""); if(x.d.length===10) x.d+="T00:00"; });
   ev.sort((x,y)=>y.d.localeCompare(x.d));   // mais recente em cima
   const c=k=>ev.filter(x=>x.cls===k).length; const peds=S.pedidos.filter(p=>p.atleta_id===a.id);
-  const resumo=[["Lesões",epsDe(a.id).length],["Sessões",S.sessoes.filter(s=>epsDe(a.id).some(e=>e.id===s.episodio_id)).length],["Pedidos recusados",peds.filter(p=>p.estado==="recusado").length],["Já não precisou",peds.filter(p=>p.estado==="sem_necessidade").length+epsDe(a.id).filter(e=>e.alta_motivo==="sem_necessidade").length],["Faltas",S.marcacoes.filter(m=>m.atleta_id===a.id&&["faltou","atrasado_nao_atendido"].includes(m.estado)).length]];
-  return `<div class="card"><h3>Histórico</h3><div class="row" style="margin-bottom:8px">${resumo.map(([k,v])=>`<span class="chip ${v&&k!=="Lesões"&&k!=="Sessões"?"pendente":"f-alta"}">${v} ${h(k.toLowerCase())}</span>`).join("")}</div>
+  const resumo=[["Lesões",epsDe(a.id).length,"lesão","lesões"],["Sessões",S.sessoes.filter(s=>epsDe(a.id).some(e=>e.id===s.episodio_id)).length,"sessão","sessões"],["Pedidos recusados",peds.filter(p=>p.estado==="recusado").length,"pedido recusado","pedidos recusados"],["Já não precisou",peds.filter(p=>p.estado==="sem_necessidade").length+epsDe(a.id).filter(e=>e.alta_motivo==="sem_necessidade").length,"já não precisou","já não precisou"],["Faltas",S.marcacoes.filter(m=>m.atleta_id===a.id&&["faltou","atrasado_nao_atendido"].includes(m.estado)).length,"falta","faltas"]];
+  return `<div class="card"><h3>Histórico</h3><div class="row" style="margin-bottom:8px">${resumo.map(([k,v,um,vs])=>`<span class="chip ${v&&k!=="Lesões"&&k!=="Sessões"?"pendente":"f-alta"}">${h(pl(v,um,vs))}</span>`).join("")}</div>
   ${ev.length?`<div class="tl">${ev.map(x=>`<div ${x.pid?`class="tl-click" data-act="ver-pedido" data-id="${h(x.pid)}" title="Ver o pedido e o formulário"`:""}><b class="small">${fD(x.d.endsWith("T00:00")||x.d.endsWith("T12:00")?x.d.slice(0,10):diaDe(x.d))}</b>${x.d.endsWith("T00:00")||x.d.endsWith("T12:00")?"":` <span class="small mute">${hora(x.d)}</span>`} ${chip(x.cls,x.t)}${x.pid?`<span class="tl-ver">ver formulário ›</span>`:""}${x.s?`<div class="small mute">${h(x.s)}</div>`:""}</div>`).join("")}</div>`:`<p class="empty small">Sem registos.</p>`}</div>`;
 }
 function cartaoEp(e){
   const ses = sesDe(e.id); const d = diasAus(e);
-  return `<div class="ep ${e.estado}"><header><div><b>${h(e.regiao)}${e.lado&&e.lado!=="na"?" "+h(LADO[e.lado].toLowerCase()):""}</b> — ${h(e.diagnostico||"sem diagnóstico")}${e.tipo_episodio&&e.tipo_episodio!=="nova"?" "+chip("pendente",e.tipo_episodio==="recidiva"?"Recidiva":"Exacerbação"):e.recidiva?" "+chip("pendente","Recidiva"):""}<br>
-  <span class="small mute">${h(e.tecido||"")}${e.mecanismo?" · "+h(MEC[e.mecanismo]):""}${e.contexto?" · "+h(CTX[e.contexto]):""} · lesão ${fD(e.data_lesao)} · aberto ${fD(e.aberto_em)}</span></div>
+  return `<div class="ep ${e.estado}"><header><div><b>${h(e.regiao)}${e.lado&&e.lado!=="na"?" "+h(LADO[e.lado].toLowerCase()):""}</b> — ${h(diagTxt(e))}${e.tipo_episodio&&e.tipo_episodio!=="nova"?" "+chip("pendente",e.tipo_episodio==="recidiva"?"Recidiva":"Exacerbação"):e.recidiva?" "+chip("pendente","Recidiva"):""}<br>
+  <span class="small mute">${h([e.tecido, e.mecanismo&&MEC[e.mecanismo], e.contexto&&CTX[e.contexto], e.data_lesao&&"lesão "+fD(e.data_lesao), "aberto "+fD(e.aberto_em)].filter(Boolean).join(" · "))}</span></div>
   <div class="row" style="gap:4px">${e.estado==="ativo"?chip("f-"+e.fase,FASE[e.fase])+chip(e.disponibilidade,DISP[e.disponibilidade]):chip(e.alta_motivo&&e.alta_motivo!=="recuperado"?"sem_necessidade":"recusado",(ALTA_MOT[e.alta_motivo]||"Alta")+" "+fD(e.alta_em))}${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?chip("seg","Seguro: "+SEG[e.seguro_estado]):""}</div></header>
   ${e.tratamento_tipos?.length||e.tratamento_descricao?`<p class="small"><span class="mute">Tratamento:</span> ${h((e.tratamento_tipos||[]).join(", "))}${e.tratamento_descricao?` — ${h(e.tratamento_descricao)}`:""}</p>`:""}
   ${e.seguro_estado&&e.seguro_estado!=="nao_ativado"?`<p class="small"><span class="mute">Seguro desportivo:</span> ${h(SEG[e.seguro_estado])}${e.seguro_data?` em ${fD(e.seguro_data)}`:""}${e.seguro_seguradora?` · ${h(e.seguro_seguradora)}`:""}${e.seguro_processo?` · processo ${h(e.seguro_processo)}`:""}</p>`:""}
