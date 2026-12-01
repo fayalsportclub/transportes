@@ -207,8 +207,8 @@ const MODS = {futebol:"Futebol",basquetebol:"Basquetebol",voleibol:"Voleibol"};
 const MOD_ABR = {futebol:"Fut.",basquetebol:"Basq.",voleibol:"Vol."};
 const ESCALOES = {
   futebol:["Petizes","Traquinas","Benjamins","Infantis","Iniciados","Juvenis","Juniores","Seniores Masc.","Seniores Fem."],
-  basquetebol:["Sub-14","Sub-16","Sub-18","Seniores Fem."],
-  voleibol:["Sub-15","Sub-17","Sub-19","Seniores Masc."]};
+  basquetebol:["Sub-10 Misto","Sub-12 Fem.","Sub-14 Fem.","Sub-14 Masc.","Sub-16 Fem.","Sub-16 Masc.","Sub-18 Fem.","Sub-18 Masc.","Seniores Fem.","Seniores Masc."],
+  voleibol:["Sub-10","Sub-14 Fem.","Sub-18 Fem.","Sub-18 Masc.","Seniores Fem.","Seniores Masc."]};
 const REGIOES = ["Cabeça/face","Pescoço/coluna cervical","Ombro","Braço","Cotovelo","Antebraço","Punho","Mão/dedos","Tórax","Coluna torácica","Coluna lombar/sacro","Abdómen","Anca/virilha","Coxa","Joelho","Perna","Tornozelo","Pé","Várias/não especificada"];
 const TECIDOS = ["Músculo/tendão","Ligamento/cápsula articular","Osso","Cartilagem/sinovial/bursa","Sistema nervoso","Pele/superficial","Não específico"];
 const TECNICAS = ["Avaliação","Terapia manual","Massagem","Exercício terapêutico","Fortalecimento","Treino propriocetivo","Alongamentos","Crioterapia","Termoterapia","Eletroterapia/TENS","Ultrassom","Ligadura funcional","Kinesio tape","Agulhamento seco","Educação/aconselhamento","Encaminhamento médico"];
@@ -279,12 +279,12 @@ function seed(){
     {id:"u-selma",nome:"Selma Pereira",papel:"diretor",modalidade:null,escaloes:[],telemovel:"",gere_encomendas:true},
     {id:"u-paulo",nome:"Paulo Dutra",papel:"diretor",modalidade:"futebol",escaloes:["Juvenis","Juniores"],telemovel:""},
     {id:"u-helena",nome:"Helena Costa",papel:"diretor",modalidade:"basquetebol",escaloes:[],telemovel:""},
-    {id:"u-nuno",nome:"Nuno Garcia",papel:"diretor",modalidade:"voleibol",escaloes:["Sub-17"],telemovel:""}];
+    {id:"u-nuno",nome:"Nuno Garcia",papel:"diretor",modalidade:"voleibol",escaloes:["Sub-18 Masc."],telemovel:""}];
   const nm = ["Tiago","Diogo","Rodrigo","Martim","Afonso","Gonçalo","Tomás","Duarte","Rafael","Simão","Inês","Beatriz","Mariana","Leonor","Matilde","Carolina","Sofia","Francisca"];
   const ap = ["Ávila","Silveira","Goulart","Medeiros","Dutra","Rosa","Furtado","Garcia","Serpa","Terra","Bettencourt","Azevedo","Lemos","Rodrigues"];
   const plan = [["futebol","Juvenis","M",6],["futebol","Juniores","M",5],["futebol","Iniciados","M",3],["futebol","Seniores Masc.","M",4],["futebol","Seniores Fem.","F",3],
-    ["basquetebol","Sub-16","F",3],["basquetebol","Sub-18","M",3],["basquetebol","Seniores Fem.","F",3],["voleibol","Sub-17","M",3],["voleibol","Seniores Masc.","M",4]];
-  const anoEsc = {Iniciados:2012,Juvenis:2010,Juniores:2008,"Seniores Masc.":1998,"Seniores Fem.":2000,"Sub-16":2011,"Sub-18":2009,"Sub-17":2010};
+    ["basquetebol","Sub-16 Fem.","F",3],["basquetebol","Sub-18 Masc.","M",3],["basquetebol","Seniores Fem.","F",3],["voleibol","Sub-18 Masc.","M",3],["voleibol","Seniores Masc.","M",4]];
+  const anoEsc = {Iniciados:2012,Juvenis:2010,Juniores:2008,"Seniores Masc.":1998,"Seniores Fem.":2000,"Sub-16 Fem.":2011,"Sub-18 Masc.":2009};
   const atletas = []; let k = 0;
   for (const [m,e,g,n] of plan) for (let i=0;i<n;i++,k++){
     const first = g==="F" ? nm[10+(k%8)] : nm[k%10];
