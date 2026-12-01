@@ -132,6 +132,9 @@ jobs:
       - name: Preparar site
         run: |
           echo "window.SB_URL='https://$REF.supabase.co';window.SB_KEY='$PUB';" > site/config.js
+          # Versão da app: a FSC Fisio compara com versao.txt e recarrega-se sozinha quando há código novo
+          sed -i "s/__VERSAO__/$GITHUB_SHA/" site/fisio/index.html
+          echo "$GITHUB_SHA" > site/fisio/versao.txt
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
