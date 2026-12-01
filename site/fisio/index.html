@@ -303,7 +303,7 @@ function DemoStore(){
       D.itens.filter(i=>i.encomenda_id===id&&i.material_id).forEach(i=>{const m=D.materiais.find(x=>x.id===i.material_id); if(m) m.stock=+m.stock+ +i.quantidade;}); },
     async guardarPerfil(p){ req(me().papel==="admin"); const {username,password,acao,...q}=p; if(q.id) Object.assign(D.perfis.find(x=>x.id===q.id),q); else D.perfis.push({...q,id:uid(),ativo:true}); },
     async conta(b){ req(me().papel==="admin"); if(b.acao==="estado") D.perfis.find(x=>x.id===b.id).ativo=b.ativo; },
-    async importarLista(rows){ req(clin()); for(const r of rows){ let a=D.atletas.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
+    async importarLista(rows){ req(clin()); for(const r of rows){ let a=(r.atleta_id&&D.atletas.find(x=>x.id===r.atleta_id))||D.atletas.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
       if(!a){ a={id:uid(),nome:r.nome,modalidade:r.modalidade,escalao:r.escalao,ativo:true,consentimento_data:null}; D.atletas.push(a); }
       if(r.tipo==="form"){ if(r.modalidade&&!a.modalidade) a.modalidade=r.modalidade; if(r.escalao&&r.escalao!=="Por confirmar"&&/confirmar/i.test(a.escalao||"Por confirmar")) a.escalao=r.escalao;
         const campos=Object.fromEntries(CAMPOS_PEDIDO.filter(k=>r[k]!==undefined&&r[k]!==null&&r[k]!=="").map(k=>[k,r[k]]));
@@ -362,7 +362,7 @@ function SupaStore(sb){
       const pend = ok(await sb.from("pedidos").select("atleta_id,localizacao").eq("estado","pendente"));
       const res={novos:0,completados:0,processos:0,atletas:0};
       for (const r of rows){
-        let a = at.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
+        let a = (r.atleta_id && at.find(x=>x.id===r.atleta_id)) || at.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
         if(!a){ a = ok(await sb.from("atletas").insert({nome:r.nome,modalidade:r.modalidade,escalao:r.escalao}).select("id,nome,modalidade,escalao").single()); at.push(a); res.atletas++; }
         if(r.tipo==="form"){
           const da = {}; const atl = at.find(x=>x.id===a.id);
@@ -696,8 +696,13 @@ function formImportar(){
   <textarea name="txt" style="min-height:260px" placeholder="TRATAMENTOS / REAVALIAÇÕES&#10;1. Nome – Futebol Juvenil&#10;&#10;PEDIDOS DE AVALIAÇÃO&#10;1. Nome – Voleibol (Ombro)"></textarea>`,
   () => { const txt=fd().txt||""; const rows=lerLista(txt); if(!rows.length) return toast(/FSC-PEDIDO/.test(txt)?"Erro: não consegui ler o bloco FSC-PEDIDO. Copie-o de novo, completo, sem alterações.":"Erro: não encontrei linhas numeradas na lista.");
     fecharModal(); const ex=n=>S.atletas.some(a=>a.nome.toLowerCase()===n.toLowerCase());
-    modal(`Confirmar importação (${rows.length})`, `<table class="stack"><thead><tr><th>Tipo</th><th>Atleta</th><th>Modalidade</th><th>Escalão</th><th>Queixa</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.tipo==="trat"?"Tratamento":r.tipo==="form"?(S.pedidos.some(p=>p.estado==="pendente"&&S.atletas.find(a=>a.id===p.atleta_id&&a.nome.toLowerCase()===r.nome.toLowerCase()))?"Completa pedido existente":"Pedido novo (formulário)"):"Pedido"}${r.tipo==="form"&&r.prioridade==="urgente"?" "+chip("urgente","Urgente"):""}</td><td>${h(r.nome)}${ex(r.nome)?` <span class="small mute">(já existe)</span>`:""}</td><td>${h(modN(r.modalidade))}</td><td>${h(r.escalao)}</td><td>${r.tipo==="trat"?"—":h(r.localizacao)}</td></tr>`).join("")}</tbody></table>`,
-    async () => { let r; await run(async()=>{ r = await store.importarLista(rows); }, null); if (r) toast(`Importação concluída: ${r.completados} pedido(s) completado(s), ${r.novos} novo(s)${r.atletas?`, ${r.atletas} atleta(s) criado(s)`:""}.`); else if (!document.getElementById("ov")) toast(`${rows.length} registos importados.`); }, "Importar"); }, "Pré-visualizar");
+    const escolhaAt = (r,i) => { if (ex(r.nome)) return `<span class="small mute">ficha existente</span>`;
+      const c = parecidos(r.nome); if (!c.length) return `<span class="small mute">ficha nova</span>`;
+      const def = c[0].id;
+      return `<select name="match_${i}" aria-label="Atleta na plataforma">${c.map(a=>`<option value="${h(a.id)}" ${a.id===def?"selected":""}>É ${h(a.nome)} (${h(tag(a))})</option>`).join("")}<option value="" ${def?"":"selected"}>Não — criar ficha nova</option></select>${chip("pendente","Confirme")}`; };
+    modal(`Confirmar importação (${rows.length})`, `<table class="stack"><thead><tr><th>Tipo</th><th>Atleta</th><th>Na plataforma</th><th>Modalidade</th><th>Escalão</th><th>Queixa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${r.tipo==="trat"?"Tratamento":r.tipo==="form"?(S.pedidos.some(p=>p.estado==="pendente"&&S.atletas.find(a=>a.id===p.atleta_id&&a.nome.toLowerCase()===r.nome.toLowerCase()))?"Completa pedido existente":"Pedido novo (formulário)"):"Pedido"}${r.tipo==="form"&&r.prioridade==="urgente"?" "+chip("urgente","Urgente"):""}</td><td>${h(r.nome)}</td><td>${escolhaAt(r,i)}</td><td>${h(modN(r.modalidade))}</td><td>${h(r.escalao)}</td><td>${r.tipo==="trat"?"—":h(r.localizacao)}</td></tr>`).join("")}</tbody></table>`,
+    async () => { const f=new FormData(document.getElementById("mf")); rows.forEach((r,i)=>{ const v=f.get("match_"+i); if(v) r.atleta_id=v; });
+      let r; await run(async()=>{ r = await store.importarLista(rows); }, null); if (r) toast(`Importação concluída: ${r.completados} pedido(s) completado(s), ${r.novos} novo(s)${r.atletas?`, ${r.atletas} atleta(s) criado(s)`:""}.`); else if (!document.getElementById("ov")) toast(`${rows.length} registos importados.`); }, "Importar"); }, "Pré-visualizar");
 }
 
 // ====== JANELAS (FORMULÁRIOS) ======
