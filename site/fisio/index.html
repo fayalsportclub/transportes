@@ -279,7 +279,7 @@ function DemoStore(){
       return {me:me(),perfis:D.perfis,atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
         episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:(c||me().gere_encomendas)?D.materiais:[],encomendas:(c||me().gere_encomendas)?D.encomendas:[],itens:(c||me().gere_encomendas)?D.itens:[]};
     },
-    async criarPedido(p){ const a=D.atletas.find(x=>x.id===p.atleta_id); req(a&&ve(a)); D.pedidos.push({id:uid(),criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...p}); },
+    async criarPedido(p){ const a=D.atletas.find(x=>x.id===p.atleta_id); req(a&&ve(a)); const id=uid(); D.pedidos.push({id,criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...p}); return id; },
     async criarAtleta(n){ const a={id:uid(),nome:n.nome.trim().replace(/\s+/g," "),modalidade:n.modalidade||null,escalao:n.escalao||"Por confirmar",contacto_ee:n.contacto||"",ativo:true}; req(clin()||(a.modalidade&&ve(a))); D.atletas.push(a); S.atletas=D.atletas.filter(x=>clin()||ve(x)); return a.id; },
     async linkPedido(id){ const p=D.pedidos.find(x=>x.id===id); const a=D.atletas.find(x=>x.id===p.atleta_id); req(ve(a)); Object.assign(p,{form_token:uid(),form_expira:new Date(Date.now()+48*36e5).toISOString(),form_enviado_em:new Date().toISOString(),form_preenchido_em:null}); return "demo-"+p.form_token; },
     async fecharPedido(id,txt){ req(clin()); Object.assign(D.pedidos.find(p=>p.id===id),{estado:"sem_necessidade",resposta:txt,respondido_por:meId,respondido_em:new Date().toISOString()}); },
@@ -329,7 +329,7 @@ function SupaStore(sb){
       const estado = ok(await sb.rpc("estado_atletas"));
       return {me,perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,estado};
     },
-    async criarPedido(p){ ok(await sb.from("pedidos").insert(p)); },
+    async criarPedido(p){ return ok(await sb.from("pedidos").insert(p).select("id").single()).id; },
     async recusarPedido(id,t){ ok(await sb.rpc("recusar_pedido",{p_pedido:id,p_resposta:t})); },
     async criarAtleta(n){ const id = ok(await sb.rpc("criar_atleta",{p_nome:n.nome,p_modalidade:n.modalidade||null,p_escalao:n.escalao||null,p_contacto:n.contacto||null})); S.atletas.push({id,nome:n.nome,modalidade:n.modalidade||null,escalao:n.escalao||"Por confirmar"}); return id; },
     async linkPedido(id){ return ok(await sb.rpc("gerar_link_pedido",{p_pedido:id})); },
@@ -742,13 +742,15 @@ function formPedido(p={}){
   <label>Já foi avaliado ou realizou algum tratamento?</label>${radios("avaliado_antes",{false:"Não",true:"Sim"},p.avaliado_antes==null?"":String(p.avaliado_antes))}
   <input name="tratamento_previo" placeholder="Se sim, qual e onde" value="${h(p.tratamento_previo||"")}" style="margin-top:6px">
   <label>Observações adicionais</label><textarea name="observacoes">${h(p.observacoes||"")}</textarea>
-  <label>Prioridade</label>${radios("prioridade",{normal:"Normal",urgente:"Urgente"},p.prioridade||"normal")}`,
-  async () => { const o = fd(); if(!(o.atleta_id||o.atleta_nome)||!o.localizacao) return toast("Erro: indique o atleta e a localização da queixa.");
+  <label>Prioridade</label>${radios("prioridade",{normal:"Normal",urgente:"Urgente"},p.prioridade||"normal")}
+  ${p.id?"":`<label style="margin-top:14px;display:flex;gap:8px;align-items:flex-start;background:var(--fsc2);border-radius:8px;padding:10px"><input type="checkbox" name="enviar_link" value="1" style="width:auto;min-height:0;margin-top:3px"><span>Enviar formulário ao atleta/encarregado para completar os sintomas<br><span class="small mute">Basta o nome do atleta; a queixa e os sintomas são preenchidos por ele (link de 48 h, uso único).</span></span></label>`}`,
+  async () => { const o = fd(); if(!(o.atleta_id||o.atleta_nome)) return toast("Erro: indique o atleta."); if(!o.localizacao && !o.enviar_link) return toast("Erro: indique a localização da queixa (ou ative o envio do formulário ao atleta)."); if(!o.localizacao) o.localizacao="Por especificar";
     const dados = {atleta_id:o.atleta_id,localizacao:o.localizacao,data_inicio:nul(o.data_inicio),contexto:nul(o.contexto),como_surgiu:o.como_surgiu,dor:o.dor===undefined?null:+o.dor,
       edema:o.edema===undefined?null:o.edema==="true",limitacao:o.limitacao,capacidade:nul(o.capacidade),evolucao:nul(o.evolucao),avaliado_antes:o.avaliado_antes===undefined?null:o.avaliado_antes==="true",
       tratamento_previo:o.tratamento_previo,observacoes:o.observacoes,prioridade:o.prioridade||"normal"};
     if (p.id) { if(!o.atleta_id) return toast("Erro: escolha o atleta da lista."); return run(()=> store.demo ? Object.assign(p,dados) : store.sb.from("pedidos").update(dados).eq("id",p.id).then(r=>{if(r.error) throw r.error;}), "Pedido atualizado."); }
     const novo = { nome:o.atleta_nome, modalidade:o.n_modalidade||"", escalao:o.n_escalao||"", contacto:o.n_contacto||"" };
+    if (o.enviar_link) dados._link = true;
     return gravarPedidoNovo(dados, o.atleta_id ? null : novo); }, p.id?"Guardar":"Enviar pedido");
   const inp=document.getElementById("pNome"), hid=document.getElementById("pAtId"), sug=document.getElementById("pSug"), nv=document.getElementById("pNovo");
   const desenha = () => { const q=inp.value.trim(); if(hid.value){ sug.innerHTML=""; nv.hidden=true; return; }
@@ -783,14 +785,26 @@ async function gravarPedidoNovo(dados, novo){
     fecharModal();
     return modal("Este atleta já tem um pedido pendente", `<p><b>${h(A(dados.atleta_id)?.nome||"")}</b> já tem o pedido «${h(ex.localizacao)}» de ${fD(ex.criado_em.slice(0,10))} à espera.</p><p class="small mute">Se for a mesma queixa, complete esse pedido para não duplicar a lista de espera.</p>
       ${radios("op",{completar:"Completar o pedido existente com estes dados",novo:"É uma queixa diferente — criar novo pedido"},"completar")}`,
-      async()=>{ const op=fd().op||"completar"; const {_forcar,atleta_id,...campos}=dados;
-        if (op==="completar"){ const c=Object.fromEntries(Object.entries(campos).filter(([k,v])=>v!==null&&v!==""&&v!==undefined));
-          return run(()=> store.demo ? Object.assign(ex,c) : store.sb.from("pedidos").update(c).eq("id",ex.id).then(r=>{if(r.error) throw r.error;}), "Pedido existente completado."); }
+      async()=>{ const op=fd().op||"completar"; const {_forcar,_link,atleta_id,...campos}=dados;
+        if (op==="completar"){ const c=Object.fromEntries(Object.entries(campos).filter(([k,v])=>v!==null&&v!==""&&v!==undefined&&!(k==="localizacao"&&v==="Por especificar")));
+          await run(()=> store.demo ? Object.assign(ex,c) : store.sb.from("pedidos").update(c).eq("id",ex.id).then(r=>{if(r.error) throw r.error;}), "Pedido existente completado.");
+          if (_link) abrirLink(ex.id); return; }
         return gravarPedidoNovo({...dados,_forcar:true}, null); }, "Continuar");
   }
-  const {_forcar, ...limpo} = dados;
-  await run(()=>store.criarPedido(limpo),"Pedido enviado ao fisioterapeuta.");
+  const {_forcar, _link, ...limpo} = dados;
+  let novoId; await run(async()=>{ novoId = await store.criarPedido(limpo); }, _link ? null : "Pedido enviado ao fisioterapeuta.");
+  if (_link && novoId) abrirLink(novoId);
 }
+async function abrirLink(id){ const p=S.pedidos.find(x=>x.id===id); const a=A(p.atleta_id);
+    let tok; try { tok = await store.linkPedido(id); } catch(e){ return toast("Erro: "+e.message); }
+    const url = new URL("formulario.html?t="+tok, location.href).href;
+    const msg = `Olá! O Fayal Sport Club pede que preencha o formulário de fisioterapia de ${a.nome.split(" ")[0]}: ${url}\nVálido 48 horas e só pode ser enviado uma vez.`;
+    const tel = telWa(a.contacto_ee);
+    await refresh();
+    return modal(`Formulário para ${a.nome}`, `<p class="small mute">Link de uso único, válido 48 horas. Quem o abrir vê só o primeiro nome do atleta e as perguntas.</p>
+    <pre class="wa" id="watxt">${h(msg)}</pre>
+    <div class="row"><a class="btn p" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${tel?"Enviar por WhatsApp para "+h(a.contacto_ee):"Abrir WhatsApp (escolher contacto)"}</a><button type="button" class="btn" data-act="copiar">Copiar mensagem</button></div>
+    ${tel?"":`<p class="small warn" style="margin-top:10px">Este atleta não tem contacto registado. Registe-o em «Dados» na ficha do atleta para o envio ficar direto.</p>`}`, null); }
 function camposEp(e={}, p={}){
   const reg = e.regiao || REGIOES.find(r=>p.localizacao&&p.localizacao.toLowerCase().includes(r.split("/")[0].toLowerCase())) || "";
   return `<label>Estado do processo</label>${radios("fase",{avaliacao:FASE.avaliacao,tratamento:FASE.tratamento,encaminhado:FASE.encaminhado},e.fase||"avaliacao")}
@@ -864,16 +878,7 @@ document.addEventListener("click", async ev => {
   if (act==="aceitar"){ const p=S.pedidos.find(x=>x.id===id); return modal(`Aceitar pedido — ${A(p.atleta_id).nome}`, `<p class="small mute">Queixa: ${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</p>${camposEp({},p)}
     <label>Mensagem para quem pediu</label><input name="resposta" placeholder="ex.: avaliação amanhã às 18h no gabinete">`, async()=>{const o=fd(); if(!o.regiao) return toast("Indique a região corporal.");
     await run(()=>store.aceitarPedido(id,epDados(o),o.resposta||null),"Processo aberto.");},"Aceitar e abrir processo"); }
-  if (act==="link-pedido"){ const p=S.pedidos.find(x=>x.id===id); const a=A(p.atleta_id);
-    let tok; try { tok = await store.linkPedido(id); } catch(e){ return toast("Erro: "+e.message); }
-    const url = new URL("formulario.html?t="+tok, location.href).href;
-    const msg = `Olá! O Fayal Sport Club pede que preencha o formulário de fisioterapia de ${a.nome.split(" ")[0]}: ${url}\nVálido 48 horas e só pode ser enviado uma vez.`;
-    const tel = telWa(a.contacto_ee);
-    await refresh();
-    return modal(`Formulário para ${a.nome}`, `<p class="small mute">Link de uso único, válido 48 horas. Quem o abrir vê só o primeiro nome do atleta e as perguntas.</p>
-    <pre class="wa" id="watxt">${h(msg)}</pre>
-    <div class="row"><a class="btn p" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${tel?"Enviar por WhatsApp para "+h(a.contacto_ee):"Abrir WhatsApp (escolher contacto)"}</a><button type="button" class="btn" data-act="copiar">Copiar mensagem</button></div>
-    ${tel?"":`<p class="small warn" style="margin-top:10px">Este atleta não tem contacto registado. Registe-o em «Dados» na ficha do atleta para o envio ficar direto.</p>`}`, null); }
+  if (act==="link-pedido") return abrirLink(id);
   if (act==="sem-nec") return modal("Já não precisa de fisioterapia", `<label>Motivo</label><textarea name="resposta" placeholder="ex.: melhorou sem tratamento; foi tratado fora do clube">Melhorou e deixou de precisar.</textarea>`,
     async()=>{const o=fd(); await run(()=>store.fecharPedido(id,o.resposta||"Deixou de precisar."),"Pedido fechado.");},"Confirmar");
   if (act==="recusar") return modal("Recusar ou encaminhar", `<label>Motivo / orientação</label><textarea name="resposta" required placeholder="ex.: encaminhar para médico de família; reavaliar se persistir"></textarea>`,
