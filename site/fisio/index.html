@@ -35,7 +35,9 @@ nav.side a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:8px;d
 nav.side a:hover{background:#ffffff1a}nav.side a.on{background:#fff;color:var(--fsc);font-weight:600;box-shadow:inset 4px 0 0 var(--gold)}
 .badge{background:#fff;color:var(--fsc);border-radius:20px;font-size:13px;padding:0 8px;font-weight:700}
 nav.side a.on .badge{background:var(--fsc);color:#fff}
-.me{margin-top:auto;font-size:14px;padding:10px 8px;border-top:1px solid #ffffff33}
+nav.side .atualizar{margin-top:auto;background:#ffffff1f;color:#fff;border-color:#ffffff55;display:flex;align-items:center;justify-content:center;gap:6px;width:100%}nav.side .atualizar:hover{border-color:#fff}.atualizar.girar svg{animation:gira .8s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+@media(max-width:900px){nav.side .atualizar{width:auto;margin:0 0 0 auto;order:-1;position:absolute;top:12px;right:12px}nav.side{position:relative}}
+.me{font-size:14px;padding:10px 8px;border-top:1px solid #ffffff33}
 .me select{width:100%;margin-top:6px;background:var(--fscd);border:1px solid #ffffff55;color:#fff;border-radius:6px;padding:8px}
 main{padding:24px clamp(14px,3vw,40px) 60px;max-width:1240px;width:100%}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
@@ -457,6 +459,7 @@ function render(){
     <div class="brand"><img class="crest" alt="Fayal Sport Club" src="${CREST}">
     <div><b>FSC Fisio</b><small>Fayal Sport Club · Fisioterapia</small></div></div>
     ${navItems().map(([k,t,n])=>`<a href="#${k}" class="${view===k?"on":""}" data-nav="${k}">${t}${n?`<span class="badge">${n}</span>`:""}</a>`).join("")}
+    <button class="btn s atualizar" data-act="atualizar" aria-label="Atualizar dados"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> Atualizar</button>
     <div class="me"><b>${h(S.me.nome)}</b><br><span style="opacity:.85">${h(ambito)}</span>${demoSel}</div></nav>
     <main>${store.demo?`<div class="demo">${DADOS_INICIAIS?"Versão local com a lista de espera de 30/11/2026. As alterações não ficam guardadas: servem para rever os dados antes de os carregar na plataforma.":"Modo demonstração — dados fictícios. As alterações não ficam guardadas."}</div>`:""}${(V[view]||V.painel)()}</main></div>`;
 }
@@ -872,6 +875,7 @@ document.addEventListener("click", async ev => {
   const id = b.dataset.id, act = b.dataset.act;
   if (act==="fechar") return fecharModal();
   if (act==="sair") return store.sair();
+  if (act==="atualizar"){ b.classList.add("girar"); try { S = await store.load(); ultimaAtual = Date.now(); render(); toast("Dados atualizados."); } catch(e){ toast("Erro: "+e.message); b.classList.remove("girar"); } return; }
   if (act==="novo-pedido") return formPedido();
   if (act==="importar") return formImportar();
   if (act==="editar-pedido") return formPedido(S.pedidos.find(p=>p.id===id));
