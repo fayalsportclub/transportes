@@ -266,6 +266,10 @@ const pl = (n, um, varios) => `${n} ${n===1?um:varios}`;
 const DIAG_PH = "Em tratamento — região e diagnóstico por atualizar";
 const diagTxt = e => !e.diagnostico ? "sem diagnóstico" : e.diagnostico===DIAG_PH ? "diagnóstico por atualizar" : e.diagnostico;
 const chip = (cls, txt) => `<span class="chip ${h(cls)}">${h(txt)}</span>`;
+// Escalões de uma modalidade (sem repetidos), com «Por confirmar»; mantém um valor antigo que já esteja gravado
+const escOpts = (mod, sel) => { const l=[...new Set(mod ? (ESCALOES[mod]||[]) : Object.values(ESCALOES).flat())].filter(e=>e!=="Por confirmar");
+  if (sel && sel!=="Por confirmar" && !l.includes(sel)) l.push(sel);
+  return `<option value="Por confirmar">Por confirmar</option>` + l.map(e=>`<option value="${h(e)}" ${e===sel?"selected":""}>${h(e)}</option>`).join(""); };
 const opts = (obj, sel, vazio) => (vazio ? `<option value="">${h(vazio)}</option>` : "") +
   Object.entries(Array.isArray(obj) ? Object.fromEntries(obj.map(x=>[x,x])) : obj).map(([k,v]) => `<option value="${h(k)}" ${k===sel?"selected":""}>${h(v)}</option>`).join("");
 
@@ -872,7 +876,7 @@ V.atletas = () => {
   const q = F.q.toLowerCase(); if(q) l = l.filter(a=>a.nome.toLowerCase().includes(q));
   if(F.mod) l = l.filter(a=>a.modalidade===F.mod); if(F.esc) l = l.filter(a=>a.escalao===F.esc);
   l.sort((a,b)=>(estadoDe(b.id)?1:0)-(estadoDe(a.id)?1:0)||a.nome.localeCompare(b.nome));
-  const escs = F.mod ? ESCALOES[F.mod] : [...new Set(S.atletas.map(a=>a.escalao))];
+  const escs = [...new Set([...(F.mod ? (ESCALOES[F.mod]||[]) : Object.values(ESCALOES).flat()), ...S.atletas.filter(a=>!F.mod||a.modalidade===F.mod).map(a=>a.escalao).filter(Boolean)])];
   return `<div class="top"><div><h1>${clin()?"Atletas":"Os meus atletas"}</h1><p>${S.atletas.length} atletas</p></div><div class="row">${clin()?`<button class="btn" data-act="novo-atleta">Novo atleta</button>`:""}<button class="btn p" data-act="novo-pedido">Novo pedido</button></div></div>
   <div class="filters"><input type="search" placeholder="Pesquisar nome" value="${h(F.q)}" data-filter="q" aria-label="Pesquisar">
   ${clin()?`<select data-filter="mod" aria-label="Modalidade">${opts(MODS,F.mod,"Todas as modalidades")}</select>`:""}<select data-filter="esc" aria-label="Escalão">${opts(escs,F.esc,"Todos os escalões")}</select></div>
@@ -1150,7 +1154,7 @@ function formPedido(p={}){
   <input type="hidden" name="atleta_id" id="pAtId" value="${h(p.atleta_id||"")}"><div id="pSug" class="opts" style="margin-top:6px"></div>
   <div id="pNovo" ${p.atleta_id?"hidden":""} style="margin-top:6px;border:1px dashed var(--line);border-radius:10px;padding:2px 12px 12px"><p class="small mute" style="margin:8px 0 0">Atleta novo — será criada a ficha:</p>
    <div class="f2"><div><label>Modalidade</label><select name="n_modalidade">${opts(S.me.papel==="diretor"&&S.me.modalidade?{[S.me.modalidade]:MODS[S.me.modalidade]}:MODS,S.me.modalidade||"","Escolha")}</select></div>
-   <div><label>Escalão</label><input name="n_escalao" list="escsN" placeholder="ex.: Juvenis"><datalist id="escsN">${[...new Set(Object.values(ESCALOES).flat())].map(e=>`<option value="${h(e)}">`).join("")}</datalist></div></div>
+   <div><label>Escalão</label><select name="n_escalao">${escOpts(S.me.modalidade||"","")}</select></div></div>
    <label>Contacto (atleta ou encarregado)</label><input name="n_contacto" inputmode="tel" placeholder="9xx xxx xxx"></div>
   ${p.id?"":`<label style="margin-top:12px;display:flex;gap:8px;align-items:flex-start;background:var(--fsc2);border-radius:8px;padding:10px"><input type="checkbox" name="enviar_link" id="pLink" value="1" style="width:auto;min-height:0;margin-top:3px"><span>O atleta/encarregado preenche os sintomas<br><span class="small mute">Basta o nome do atleta: é criado um link de 48 h, de uso único, para lhe enviar.</span></span></label>`}
   <div id="pSint">
@@ -1188,6 +1192,7 @@ function formPedido(p={}){
     const novo = { nome:o.atleta_nome, modalidade:o.n_modalidade||"", escalao:o.n_escalao||"", contacto:o.n_contacto||"" };
     if (o.enviar_link) dados._link = true;
     return gravarPedidoNovo(dados, o.atleta_id ? null : novo); }, p.id?"Guardar":"Enviar pedido");
+  const nm_=document.querySelector("#mf [name=n_modalidade]"), ne_=document.querySelector("#mf [name=n_escalao]"); nm_?.addEventListener("change",()=>{ ne_.innerHTML=escOpts(nm_.value, ne_.value); });
   const rg=document.querySelector("#mf [name=regiao]"), ap=document.getElementById("pApoio"); rg?.addEventListener("change",()=>{ if(ap) ap.hidden=!MEMBRO_INF.includes(rg.value); });
   const lk=document.getElementById("pLink"), si=document.getElementById("pSint"); lk?.addEventListener("change",()=>{ si.hidden=lk.checked; });
   const inp=document.getElementById("pNome"), hid=document.getElementById("pAtId"), sug=document.getElementById("pSug"), nv=document.getElementById("pNovo");
@@ -1420,13 +1425,17 @@ document.addEventListener("click", async ev => {
     ${[["antecedentes","Lesões anteriores relevantes"],["cirurgias","Cirurgias"],["doencas","Condições de saúde relevantes"],["medicacao","Medicação habitual"],["alergias","Alergias"],["notas","Notas"]].map(([k,t])=>`<label>${t}</label><textarea name="${k}">${h(f[k]||"")}</textarea>`).join("")}`,
     async()=>{const o=fd(); await run(()=>store.guardarFicha({atleta_id:id,membro_dominante:nul(o.membro_dominante),posicao:o.posicao,altura_cm:nul(o.altura_cm),peso_kg:nul(o.peso_kg),exame_medico_data:nul(o.exame_medico_data),
       antecedentes:o.antecedentes,cirurgias:o.cirurgias,doencas:o.doencas,medicacao:o.medicacao,alergias:o.alergias,notas:o.notas}),"Ficha guardada.");}); }
-  if (act==="novo-atleta"||act==="editar-atleta"){ const a=act==="editar-atleta"?A(id):{}; return modal(a.id?"Dados do atleta":"Novo atleta", `<label>Nome</label><input name="nome" required value="${h(a.nome||"")}">
+  if (act==="novo-atleta"||act==="editar-atleta"){ const a=act==="editar-atleta"?A(id):{}; const r_=modal(a.id?"Dados do atleta":"Novo atleta", `<label>Nome</label><input name="nome" required value="${h(a.nome||"")}">
     <label>Equipa</label><select name="equipa_id">${optsEquipas(a.equipa_id||"","Por atribuir (usar modalidade e escalão abaixo)")}</select>
-    <div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,a.modalidade||"","Por confirmar")}</select></div><div><label>Escalão</label><input name="escalao" list="escs" value="${h(a.escalao||"")}"><datalist id="escs">${Object.values(ESCALOES).flat().map(e=>`<option value="${h(e)}">`).join("")}</datalist></div>
+    <div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,a.modalidade||"","Por confirmar")}</select></div><div><label>Escalão</label><select name="escalao">${escOpts(a.modalidade||"", a.escalao||"")}</select></div>
     <div><label>Data de nascimento</label><input type="date" name="data_nascimento" value="${h(a.data_nascimento||"")}"></div><div><label>Género</label><select name="genero">${opts({M:"Masculino",F:"Feminino"},a.genero||"","—")}</select></div></div>
     <label>Contacto (atleta ou encarregado de educação)</label><input name="contacto_ee" value="${h(a.contacto_ee||"")}">
     <label>Consentimento para dados de saúde recebido em</label><input type="date" name="consentimento_data" value="${h(a.consentimento_data||"")}">`,
-    async()=>{const o=fd(); const q=o.equipa_id&&EQ(o.equipa_id); if(q){ o.modalidade=q.modalidade; o.escalao=q.escalao; } if(!o.nome||!o.escalao) return toast("Indique nome e equipa (ou escalão)."); await run(()=>store.guardarAtleta({...(a.id?{id:a.id}:{}),nome:o.nome,equipa_id:o.equipa_id||null,modalidade:nul(o.modalidade),escalao:o.escalao,data_nascimento:nul(o.data_nascimento),genero:nul(o.genero),contacto_ee:o.contacto_ee,consentimento_data:nul(o.consentimento_data)}),"Atleta guardado.");}); }
+    async()=>{const o=fd(); const q=o.equipa_id&&EQ(o.equipa_id); if(q){ o.modalidade=q.modalidade; o.escalao=q.escalao; } if(!o.nome||!o.escalao) return toast("Indique nome e equipa (ou escalão)."); await run(()=>store.guardarAtleta({...(a.id?{id:a.id}:{}),nome:o.nome,equipa_id:o.equipa_id||null,modalidade:nul(o.modalidade),escalao:o.escalao,data_nascimento:nul(o.data_nascimento),genero:nul(o.genero),contacto_ee:o.contacto_ee,consentimento_data:nul(o.consentimento_data)}),"Atleta guardado.");});
+    const ms=document.querySelector("#mf [name=modalidade]"), es=document.querySelector("#mf [name=escalao]"), eq=document.querySelector("#mf [name=equipa_id]");
+    ms?.addEventListener("change",()=>{ es.innerHTML=escOpts(ms.value, es.value); });
+    eq?.addEventListener("change",()=>{ const q=EQ(eq.value); if(q){ ms.value=q.modalidade; es.innerHTML=escOpts(q.modalidade, q.escalao); } });
+    return r_; }
   if (act==="nova-marc") return formMarc({}, b.dataset.atletaId);
   if (act==="marc-edit") return formMarc(S.marcacoes.find(m=>m.id===id));
   if (act==="presenca"){ const m=S.marcacoes.find(x=>x.id===id); const a=A(m.atleta_id);
