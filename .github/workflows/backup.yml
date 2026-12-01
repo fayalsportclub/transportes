@@ -38,6 +38,10 @@ jobs:
           D=$(date -u +%Y-%m-%d)
           tar -C /tmp -czf /tmp/copia.tgz dados.sql estrutura.sql
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/copia.tgz -out "copia-transportes-$D.tgz.enc" -pass env:BACKUP_KEY
+          # Verificar que a cópia se lê de volta com a chave (só se mostram contagens)
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "copia-transportes-$D.tgz.enc" -pass env:BACKUP_KEY | tar -tz | sort | tr '\n' ' ' | grep -q "dados.sql estrutura.sql" || { echo "::error::A cópia não se consegue ler de volta."; exit 1; }
+          N=$(grep -oE '"fisio"\."[a-z_]+"' /tmp/dados.sql | sort -u | wc -l)
+          echo "::notice title=Cópia de segurança::Feita e verificada ($N tabelas da fisioterapia com dados)."
           shred -u /tmp/dados.sql /tmp/estrutura.sql /tmp/copia.tgz
           echo "D=$D" >> "$GITHUB_ENV"
           ls -la copia-transportes-*.enc | awk '{print "Cópia encriptada:", $5, "bytes"}'

@@ -40,6 +40,35 @@ jobs:
         with:
           version: 2.56.1
 
+      - name: Cópia de segurança antes de alterar a base de dados
+        id: copia
+        env:
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+        run: |
+          supabase link --project-ref "$REF" > /dev/null
+          supabase db push --dry-run --linked --include-all > /tmp/dry.log 2>&1 || true
+          if grep -qi "up to date" /tmp/dry.log; then echo "Sem alterações novas à base de dados."; exit 0; fi
+          if [ ${#BACKUP_KEY} -lt 16 ]; then echo "::error::Há alterações novas à base de dados e falta o segredo BACKUP_KEY. Nada é alterado sem cópia de segurança."; exit 1; fi
+          umask 077
+          supabase db dump --linked --data-only --schema public,auth,fisio -f /tmp/dados.sql > /dev/null
+          supabase db dump --linked --schema public,fisio -f /tmp/estrutura.sql > /dev/null
+          D=$(date -u +%Y-%m-%dT%H%M)
+          tar -C /tmp -czf /tmp/copia.tgz dados.sql estrutura.sql
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in /tmp/copia.tgz -out "pre-migracao-$D.tgz.enc" -pass env:BACKUP_KEY
+          # Verificar que a cópia se lê de volta com a chave
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "pre-migracao-$D.tgz.enc" -pass env:BACKUP_KEY | tar -tz | sort | tr '\n' ' ' | grep -q "dados.sql estrutura.sql" || { echo "::error::A cópia não se consegue ler de volta."; exit 1; }
+          N=$(grep -oE '"fisio"\."[a-z_]+"' /tmp/dados.sql | sort -u | wc -l)
+          shred -u /tmp/dados.sql /tmp/estrutura.sql /tmp/copia.tgz
+          echo "::notice title=Cópia antes de migrar::Feita e verificada ($N tabelas da fisioterapia com dados)."
+          echo "feita=1" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.copia.outputs.feita == '1'
+        with:
+          name: pre-migracao-${{ github.sha }}
+          path: pre-migracao-*.tgz.enc
+          retention-days: 90
+
       - name: Base de dados (migrações)
         run: |
           set +e
