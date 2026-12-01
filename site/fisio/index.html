@@ -207,7 +207,8 @@ const ENC = {rascunho:"Rascunho",submetida:"A aguardar aprovação",aprovada:"Ap
 const PED_EST = {pendente:"Pendente",aceite:"Aceite",recusado:"Encerrado",sem_necessidade:"Já não precisa"};
 const TRI = {info:"Pedir informação adicional",aval_presencial:"Avaliação presencial",continuidade:"Tratamento de continuidade",reavaliacao:"Reavaliação",monitorizacao:"Orientação inicial e monitorização",exercicio:"Exercício autónomo",referenciacao:"Referenciação médica"};
 const TRI_DIR = {info:"Pedido de informação",aval_presencial:"Triado — aguarda avaliação",continuidade:"Triado — aguarda atendimento",reavaliacao:"Aguarda reavaliação",monitorizacao:"Em monitorização",exercicio:"Exercício autónomo",referenciacao:"Encaminhado para avaliação médica"};
-const TRI_DUR = {aval_presencial:30,continuidade:15,reavaliacao:10};
+const DUR_OPC = {aval_presencial:[[15,"Avaliação focalizada"],[30,"Avaliação complexa"]],continuidade:[[15,"Tratamento de continuidade"]],reavaliacao:[[10,"Reavaliação simples"],[15,"Reavaliação com tratamento"]]};
+const TRI_DUR = {aval_presencial:15,continuidade:15,reavaliacao:10};
 const FILA_TRI = ["continuidade","reavaliacao","aval_presencial"];
 const CONF = {mantem:"Mantém necessidade de avaliação",melhorar:"Está a melhorar",sem_queixas:"Já não apresenta queixas",indisponivel:"Está indisponível para atendimento",aguarda:"Aguarda confirmação"};
 const ALTA_MOT = {recuperado:"Recuperado / apto",sem_necessidade:"Deixou de precisar",encaminhado_externo:"Encaminhado para fora do clube",abandonou:"Abandonou o tratamento"};
@@ -712,7 +713,7 @@ function formTriagem(id){ const p=S.pedidos.find(x=>x.id===id); if(!p) return; c
     <br><button type="button" class="btn s" data-atleta="${h(a.id)}" style="margin-top:6px">Ver ficha completa</button></div>
     <label>Decisão</label>${radios("decisao",TRI,p.triagem||"")}
     <label>Que informação falta? <span class="mute small">(só se pedir informação — o diretor vê este texto)</span></label><input name="info" value="${h(p.triagem==="info"?p.info_pedida||"":"")}" placeholder="ex.: desde quando tem dor? consegue correr?">
-    <div class="f2"><div><label>Prioridade clínica</label>${radios("prioridade",{normal:"Normal",urgente:"Prioritária"},p.prioridade||"normal")}</div><div><label>Duração prevista (minutos)</label><input type="number" name="duracao" min="5" max="120" step="5" value="${h(p.duracao_prevista||"")}"></div></div>
+    <div class="f2"><div><label>Prioridade clínica</label>${radios("prioridade",{normal:"Normal",urgente:"Prioritária"},p.prioridade||"normal")}</div><div><label>Duração prevista (minutos)</label><input type="number" name="duracao" min="5" max="120" step="5" value="${h(p.duracao_prevista||"")}"><div id="durOpc" class="row" style="gap:6px;margin-top:6px"></div></div></div>
     <label>Fundamentação da prioridade</label><input name="fundamento" value="${h(p.prioridade_fundamento||"")}">
     <div class="f2"><div><label>Fisioterapeuta responsável</label><select name="fisio">${opts(Object.fromEntries(fisios.map(x=>[x.id,x.nome])),p.fisio_responsavel||"","—")}</select></div><div><label>Atendimento previsto entre</label><div class="row" style="flex-wrap:nowrap"><input type="date" name="de" value="${h(p.data_prevista_de||"")}"><input type="date" name="ate" value="${h(p.data_prevista_ate||"")}"></div></div></div>
     <label>Observações clínicas confidenciais <span class="mute small">(só fisioterapeutas)</span></label><textarea name="notas">${h(notaTri(p.id))}</textarea>
@@ -721,8 +722,11 @@ function formTriagem(id){ const p=S.pedidos.find(x=>x.id===id); if(!p) return; c
     async()=>{ const o=fd(); if(!o.decisao) return toast("Escolha a decisão."); if(o.decisao==="info"&&!o.info) return toast("Indique que informação falta.");
       await run(()=>store.triarPedido(id,{decisao:o.decisao,prioridade:o.prioridade||"normal",fundamento:o.fundamento||"",duracao:o.duracao?+o.duracao:(TRI_DUR[o.decisao]||null),fisio:o.fisio||null,de:nul(o.de),ate:nul(o.ate),info:o.info||"",notas:o.notas||""}),"Triagem registada.");
       if (o.seguinte && !document.getElementById("ov")){ const nx=S.pedidos.filter(x=>x.estado==="pendente"&&!x.triagem&&x.id!==id).sort((x,y)=>x.criado_em.localeCompare(y.criado_em))[0]; if(nx) formTriagem(nx.id); } },"Guardar triagem");
-  const dur=document.querySelector("#mf [name=duracao]"); dur?.addEventListener("input",()=>dur.dataset.mexido="1");
-  document.querySelectorAll("#mf [name=decisao]").forEach(r=>r.addEventListener("change",()=>{ if(dur&&!dur.dataset.mexido&&TRI_DUR[r.value]) dur.value=TRI_DUR[r.value]; }));
+  const dur=document.querySelector("#mf [name=duracao]"), dop=document.getElementById("durOpc"); dur?.addEventListener("input",()=>dur.dataset.mexido="1");
+  const opcDur = v => { if(!dop) return; dop.innerHTML=(DUR_OPC[v]||[]).map(([m,t])=>`<button type="button" class="btn s ${+dur.value===m?"p":""}" data-dur="${m}">${m} min · ${h(t)}</button>`).join("");
+    dop.querySelectorAll("[data-dur]").forEach(b2=>b2.addEventListener("click",()=>{ dur.value=b2.dataset.dur; opcDur(v); })); };
+  document.querySelectorAll("#mf [name=decisao]").forEach(r=>r.addEventListener("change",()=>{ if(dur&&!dur.dataset.mexido&&TRI_DUR[r.value]) dur.value=TRI_DUR[r.value]; opcDur(r.value); }));
+  opcDur(p.triagem||"");
 }
 function estadoLink(p){
   if (p.form_preenchido_em) return chip("apto",`Preenchido pelo atleta ${fDc(p.form_preenchido_em.slice(0,10))}`);
