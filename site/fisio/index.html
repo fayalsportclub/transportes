@@ -106,6 +106,21 @@ pre.wa{white-space:pre-wrap;background:var(--fsc2);border-radius:8px;padding:12p
  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
  .scale{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.rr-head{background:var(--fsc2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
+.rr-sec{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin-top:10px}
+.rr-sec h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fsc);display:flex;align-items:center;gap:6px}
+.rr-sec h4 i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--fsc);color:#fff;font-size:11px;letter-spacing:0}
+.rr-sec label:first-of-type{margin-top:0}
+.rr-next{border:2px solid var(--fsc);background:light-dark(#f4faf7,#12271f)}
+.rr-sec summary{cursor:pointer;font-weight:600;color:var(--fsc);list-style:none}
+.rr-sec summary::before{content:"＋ ";}
+.rr-sec[open] summary::before{content:"− ";}
+.rr-info{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--fsc2);font-size:13px}
+.seg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sgb{border:1px solid var(--line);border-left:4px solid var(--fsc);border-radius:12px;padding:10px 12px;background:var(--card,transparent)}
+.sgb.zero{border-left-color:var(--line);opacity:.7}
+.sgb b.n{font-size:24px;display:block;line-height:1.15;color:var(--fsc)}
+.sgb .small a{cursor:pointer;color:inherit;text-decoration:underline;text-decoration-color:var(--line)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -478,7 +493,7 @@ const modN = m => MODS[m] || "Por confirmar";
 const porAtualizar = a => !a.modalidade || /confirmar/i.test(a.escalao||"");
 const diasAus = e => dias(e.data_lesao||e.aberto_em, e.alta_em);
 const estadoCell = id => { const e = S.estado.find(x=>x.atleta_id===id); if(!e) return "";
-  return `<span class="row" style="gap:4px">${chip("f-"+e.fase,FASE[e.fase]||"")}${chip(e.disponibilidade,DISP[e.disponibilidade])}</span>`; };
+  return `<span class="row" style="gap:4px">${chip("f-"+e.fase,FASE[e.fase]||"")}${chip(e.disponibilidade,DISP[e.disponibilidade])}</span>${e.restricoes?`<div class="small" style="margin-top:3px">⚠️ ${h(e.restricoes)}</div>`:""}`; };
 const seguroCell = (id, botao) => { const e = S.estado.find(x=>x.atleta_id===id); if(!e) return "";
   const t = e.seguro_estado && e.seguro_estado!=="nao_ativado" ? chip("seg",SEG[e.seguro_estado]) : `<span class="small mute">Não ativado</span>`;
   return `<span class="row" style="gap:6px">${t}${botao?`<button class="btn s" data-act="seguro" data-id="${h(e.episodio_id)}">Seguro</button>`:""}</span>`; };
@@ -551,7 +566,13 @@ V.painel = () => {
   const baixo = S.materiais.filter(m=>+m.stock < +m.stock_minimo);
   const porMod = Object.keys(MODS).map(m=>[MODS[m],est.filter(e=>A(e.atleta_id)?.modalidade===m).length]);
   const mx = Math.max(1,...porMod.map(x=>x[1]));
-  return head + kp + `<div class="grid g2"><div>
+  const epsA = S.episodios.filter(e=>e.estado==="ativo");
+  const grp = k => epsA.filter(e=>e.proximo_passo===k);
+  const reavDev = grp("reavaliacao").filter(e=>!e.proxima_data||e.proxima_data<=addD(hoje(),7));
+  const segBox = (t,l,extra="") => `<div class="sgb${l.length?"":" zero"}"><span class="small mute">${t}</span><b class="n">${l.length}</b>${extra}<div class="small">${l.slice(0,4).map(e=>`<a data-atleta="${h(e.atleta_id)}">${h(A(e.atleta_id)?.nome||"")}</a>`).join(", ")}${l.length>4?` +${l.length-4}`:""}</div></div>`;
+  const seguimento = `<div class="card"><h3>Seguimento dos processos <a href="#agenda" data-nav="agenda" class="small">gerar agenda</a></h3><div class="seg-grid">
+    ${segBox("Continuidade",grp("tratamento"))}${segBox("Reavaliações (próx. 7 dias)",reavDev)}${segBox("Monitorização",grp("monitorizacao"))}${segBox("Exercício autónomo",grp("exercicio"))}${segBox("Referenciados",grp("referenciacao"))}${segBox("Sem próximo passo",epsA.filter(e=>!e.proximo_passo))}</div></div>`;
+  return head + kp + notifCard + seguimento + `<div class="grid g2"><div>
     <div class="card"><h3>Pedidos pendentes <a href="#pedidos" data-nav="pedidos" class="small">ver todos</a></h3>${pend.length?pend.slice(0,5).map(cartaoPedidoCurto).join(""):`<p class="empty">Sem pedidos pendentes.</p>`}</div>
     <div class="card"><h3>Atendimentos de hoje <a href="#agenda" data-nav="agenda" class="small">agenda</a></h3>${hj.length?hj.map(linhaMarc).join(""):`<p class="empty">Sem marcações para hoje.</p>`}</div>
     </div><div>
@@ -1023,19 +1044,44 @@ function camposEp(e={}, p={}){
 }
 const epDados = o => ({regiao:o.regiao,lado:nul(o.lado),tecido:nul(o.tecido),data_lesao:nul(o.data_lesao),diagnostico:o.diagnostico,mecanismo:nul(o.mecanismo),inicio:nul(o.inicio),contexto:nul(o.contexto),
   recidiva:!!o.recidiva,disponibilidade:o.disponibilidade,previsao_regresso:nul(o.previsao_regresso),fase:o.fase||"avaliacao",tratamento_tipos:arr(o.tratamento_tipos),tratamento_descricao:o.tratamento_descricao||null});
-function formSessao(ep, presenca="compareceu"){
-  const a = A(ep.atleta_id);
-  modal(`Sessão — ${a.nome}`, `<label>Presença</label>${radios("presenca",PRES,presenca)}<div class="f2"><div><label>Data</label><input type="date" name="data" value="${hoje()}" max="${hoje()}"></div><div><label>Próxima sessão</label><input type="date" name="proxima_sessao"></div></div>
-  <label>Dor (0 a 10)</label>${escala("dor","")}
-  <label>S — Subjetivo (o que o atleta refere)</label><textarea name="subjetivo"></textarea>
-  <label>O — Objetivo (observação, testes, amplitude, força)</label><textarea name="objetivo"></textarea>
-  <label>A — Avaliação</label><textarea name="avaliacao"></textarea>
-  <label>P — Plano</label><textarea name="plano"></textarea>
-  <label>Técnicas aplicadas</label>${checks("tecnicas",TECNICAS)}
-  <label>Plano para casa</label><textarea name="plano_casa"></textarea>
-  <label>Disponibilidade após a sessão</label>${radios("disponibilidade",DISP,ep.disponibilidade)}`,
-  async () => { const o=fd(); await run(()=>store.criarSessao({episodio_id:ep.id,presenca:o.presenca||"compareceu",data:o.data||hoje(),dor:o.dor===undefined?null:+o.dor,subjetivo:o.subjetivo,objetivo:o.objetivo,avaliacao:o.avaliacao,plano:o.plano,
-    tecnicas:arr(o.tecnicas),plano_casa:o.plano_casa,disponibilidade:nul(o.disponibilidade),proxima_sessao:nul(o.proxima_sessao)}),"Sessão registada."); });
+const TIPO_AT = {avaliacao:"Avaliação",tratamento:"Tratamento",reavaliacao:"Reavaliação"};
+const PASSO = {tratamento:"Tratamento no próximo dia disponível",reav7:"Reavaliação em 7 dias",reav14:"Reavaliação em 14 dias",reavData:"Reavaliação noutra data",exercicio:"Exercício autónomo",monitorizacao:"Monitorização",referenciacao:"Referenciação médica",alta:"Alta clínica"};
+const PASSO_EP = {tratamento:"Continuidade",reavaliacao:"Reavaliação",exercicio:"Exercício autónomo",monitorizacao:"Monitorização",referenciacao:"Referenciado",alta:"Alta a concluir"};
+const PASSO_INFO = {tratamento:"Entra na lista de continuidade e é proposto na próxima agenda, antes dos pedidos novos.",reav7:"Fica na lista de reavaliações e é proposto a partir dessa data.",reav14:"Fica na lista de reavaliações e é proposto a partir dessa data.",reavData:"Fica na lista de reavaliações e é proposto a partir dessa data.",exercicio:"Sai da agenda; fica em exercício autónomo com o processo aberto.",monitorizacao:"Sai da agenda; fica em monitorização com o processo aberto.",referenciacao:"Sai da agenda; fica registado como referenciado para avaliação médica.",alta:"A seguir abre a alta clínica, com os critérios."};
+const abrirAcao = (act,id) => { const x=document.createElement("button"); x.dataset.act=act; x.dataset.id=id; x.hidden=true; document.body.append(x); x.click(); x.remove(); };
+function formSessao(ep, presenca="compareceu"){ return formRegisto(ep, null, presenca); }
+function formRegisto(ep, m=null, presenca="compareceu"){
+  const a=A(ep.atleta_id), ult=sesDe(ep.id)[0], dia0=m?diaDe(m.inicio):hoje();
+  modal(`Registo do atendimento — ${a.nome}`, `<div class="rr-head"><b>${h(tag(a))}</b> · ${h(ep.regiao||"Processo")}${ep.lado&&ep.lado!=="na"?" "+h(LADO[ep.lado].toLowerCase()):""}<br><span class="mute">Processo desde ${fDc(ep.aberto_em)}${ult?` · última sessão ${fDc(ult.data)}${ult.evolucao?" ("+({melhor:"melhor",igual:"igual",pior:"pior"})[ult.evolucao]+")":""}`:" · primeira sessão"}${ep.proximo_passo?` · previsto: ${h(PASSO_EP[ep.proximo_passo]||"")}`:""}</span></div>
+    <div class="rr-sec"><h4><i>1</i>Atendimento</h4>${radios("tipo",TIPO_AT,ult?(ep.proximo_passo==="reavaliacao"?"reavaliacao":"tratamento"):"avaliacao")}
+      <div class="f2" style="margin-top:6px"><div><label>Presença</label>${radios("presenca",PRES,presenca)}</div><div><label>Data</label><input type="date" name="data" value="${dia0}" max="${hoje()}"></div></div></div>
+    <div class="rr-sec"><h4><i>2</i>Evolução clínica</h4>${radios("evolucao",{melhor:"▲ Melhor",igual:"● Igual",pior:"▼ Pior"},"")}</div>
+    <div class="rr-sec"><h4><i>3</i>Tratamento realizado</h4>${checks("tecnicas",TECNICAS)}</div>
+    <div class="rr-sec"><h4><i>4</i>Disponibilidade desportiva</h4>${radios("disponibilidade",DISP,ep.disponibilidade)}
+      <label>Restrições e orientações para o treinador <span class="mute small">(o diretor vê este texto)</span></label><input name="restricoes" value="${h(ep.restricoes||"")}" placeholder="ex.: sem saltos nem sprints; pode fazer ginásio"></div>
+    <div class="rr-sec rr-next"><h4><i>5</i>Próximo passo *</h4>${radios("passo",PASSO,"")}
+      <div class="f2"><div id="rrData" hidden><label>Data da reavaliação</label><input type="date" name="data_reav" min="${hoje()}"></div><div id="rrDur" hidden><label>Duração prevista (min)</label><input type="number" name="dur" min="5" max="120" step="5"></div></div>
+      <p class="rr-info" id="rrInfo" hidden></p></div>
+    <details class="rr-sec"><summary>Notas clínicas detalhadas (facultativo)</summary>
+      <label>Dor (0 a 10)</label>${escala("dor","")}
+      <label>S — Subjetivo (o que o atleta refere)</label><textarea name="subjetivo"></textarea>
+      <label>O — Objetivo (observação, testes, amplitude, força)</label><textarea name="objetivo"></textarea>
+      <label>A — Avaliação</label><textarea name="avaliacao"></textarea>
+      <label>P — Plano</label><textarea name="plano"></textarea>
+      <label>Plano para casa</label><textarea name="plano_casa"></textarea></details>`,
+  async () => { const o=fd(); if(!o.passo) return toast("Escolha o próximo passo."); if(o.passo==="reavData"&&!o.data_reav) return toast("Indique a data da reavaliação.");
+    const dia=o.data||hoje(), pp={tratamento:"tratamento",reav7:"reavaliacao",reav14:"reavaliacao",reavData:"reavaliacao"}[o.passo]||o.passo;
+    const pdata = o.passo==="reav7"?addD(dia,7):o.passo==="reav14"?addD(dia,14):o.passo==="reavData"?o.data_reav:null;
+    const dur = ["tratamento","reavaliacao"].includes(pp) ? (+o.dur||(pp==="tratamento"?15:10)) : null;
+    await run(async()=>{ await store.criarSessao({episodio_id:ep.id,presenca:o.presenca||"compareceu",data:dia,tipo_atendimento:o.tipo||null,evolucao:o.evolucao||null,dor:o.dor===undefined||o.dor===""?null:+o.dor,
+        subjetivo:o.subjetivo,objetivo:o.objetivo,avaliacao:o.avaliacao,plano:o.plano,tecnicas:arr(o.tecnicas),plano_casa:o.plano_casa,disponibilidade:nul(o.disponibilidade),proxima_sessao:pdata});
+      await store.atualizarEpisodio(ep.id,{proximo_passo:pp,proxima_data:pdata,proxima_duracao:dur,restricoes:o.restricoes||null}); },
+      pp==="alta"?"Atendimento registado. Conclua a alta clínica.":`Atendimento registado · ${PASSO_EP[pp]}.`);
+    if (pp==="alta" && !document.getElementById("ov")) abrirAcao("alta", ep.id); }, "Guardar registo");
+  const rd=document.getElementById("rrData"), du=document.getElementById("rrDur"), inf=document.getElementById("rrInfo"), di=document.querySelector("#mf [name=dur]");
+  document.querySelectorAll("#mf [name=passo]").forEach(r=>r.addEventListener("change",()=>{ const v=r.value; rd.hidden=v!=="reavData"; du.hidden=!["tratamento","reav7","reav14","reavData"].includes(v);
+    if(di&&!di.dataset.mexido) di.value=v==="tratamento"?15:10; inf.hidden=false; inf.textContent=PASSO_INFO[v]||""; }));
+  di?.addEventListener("input",()=>di.dataset.mexido="1");
 }
 function formMarc(m={}, atletaId){
   const meusFisios = S.me.papel==="admin" ? S.perfis.filter(p=>p.papel==="fisio") : [S.me];
@@ -1139,7 +1185,12 @@ document.addEventListener("click", async ev => {
     return modal(`Presença — ${a.nome}`, `<p class="small mute">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)} · ${h(nomeP(m.fisio_id))}</p>${radios("estado",{compareceu:MARC.compareceu,atrasado_atendido:MARC.atrasado_atendido,atrasado_nao_atendido:MARC.atrasado_nao_atendido,faltou:MARC.faltou,cancelada:MARC.cancelada},"compareceu")}
     <p class="small mute">Se foi atendido, abre a seguir o registo da sessão.</p>`, async()=>{ const o=fd(); const est=o.estado||"compareceu";
       await run(()=>store.guardarMarcacao({id,estado:est}),`Presença registada: ${MARC[est]}.`);
-      if (["compareceu","atrasado_atendido"].includes(est)){ const ep = S.episodios.find(e=>e.id===m.episodio_id&&e.estado==="ativo") || S.episodios.find(e=>e.atleta_id===m.atleta_id&&e.estado==="ativo"); if(ep) formSessao(ep, est); } },"Registar"); }
+      if (document.getElementById("ov")) return;
+      if (["compareceu","atrasado_atendido"].includes(est)){ const ep = S.episodios.find(e=>e.id===m.episodio_id&&e.estado==="ativo") || S.episodios.find(e=>e.atleta_id===m.atleta_id&&e.estado==="ativo");
+        if(ep) return formRegisto(ep, m, est);
+        const pd = (m.pedido_id&&S.pedidos.find(p=>p.id===m.pedido_id&&p.estado==="pendente")) || S.pedidos.find(p=>p.atleta_id===m.atleta_id&&p.estado==="pendente");
+        toast("Primeiro abra o processo clínico; depois registe o atendimento no processo."); return pd ? abrirAcao("aceitar", pd.id) : (sel.atleta=m.atleta_id, abrirAcao("abrir-ep", m.atleta_id)); }
+      if (est==="faltou") toast("Falta registada. O atleta continua na lista e volta a ser proposto — não há alta automática."); },"Registar"); }
   if (act==="seguro"){ const e = S.episodios.find(x=>x.id===id) || S.estado.find(x=>x.episodio_id===id); const a=A(e.atleta_id);
     return modal(`Seguro desportivo — ${a.nome}`, `<label>Estado da participação</label>${radios("seguro_estado",SEG,e.seguro_estado||"nao_ativado")}
     <div class="f2"><div><label>Data da participação</label><input type="date" name="seguro_data" value="${h(e.seguro_data||"")}"></div><div><label>N.º de processo/sinistro</label><input name="seguro_processo" value="${h(e.seguro_processo||"")}"></div></div>
