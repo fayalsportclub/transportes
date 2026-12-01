@@ -106,6 +106,40 @@ pre.wa{white-space:pre-wrap;background:var(--fsc2);border-radius:8px;padding:12p
  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
  .scale{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- Telemóvel: barra superior compacta + barra de navegação inferior ---------- */
+.tabbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:15;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0000000f}
+.tabbar a,.tabbar button{display:flex;flex-direction:column;align-items:center;gap:3px;font:600 11px/1.1 inherit;color:var(--mute);background:none;border:0;padding:4px 0;position:relative;text-decoration:none;min-height:0;cursor:pointer}
+.tabbar .on{color:var(--fsc)}
+.tabbar svg{width:23px;height:23px}
+.tabbar .bdg{position:absolute;top:-1px;left:calc(50% + 5px);background:var(--red);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;line-height:16px}
+.mais a{display:flex;justify-content:space-between;align-items:center;padding:13px 4px;border-bottom:1px solid var(--line);font-weight:600;color:inherit;text-decoration:none}
+.mais a .badge{background:var(--fsc);color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
+@media(max-width:900px){
+ nav.side{position:sticky;top:0;z-index:12;flex-wrap:nowrap;align-items:center;padding:8px 12px;gap:10px}
+ nav.side>a,nav.side .me{display:none}
+ nav.side .brand{width:auto;padding:0;flex:1;min-width:0;gap:10px}
+ nav.side .brand .crest{width:auto;height:40px;object-fit:contain}
+ nav.side .brand small{display:none}
+ nav.side .atualizar{position:static;margin:0;order:0;width:auto;padding:7px 11px}
+ .tabbar{display:grid}
+ main{padding-bottom:96px}
+ .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding-inline:14px;padding-bottom:2px}
+ .tabs::-webkit-scrollbar{display:none}
+ .tabs>*{flex:none}
+ .top{gap:10px}
+}
+@media(max-width:600px){
+ .card .grid.g3.small{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+ .card .grid.g3.small>div:empty{display:none}
+ .card h3{flex-wrap:wrap;gap:6px}
+ .kpi b{font-size:26px}
+}
+.guia h2{font-size:18px;margin:22px 0 8px;color:var(--fsc)}
+.guia h3{font-size:15px;margin:16px 0 6px}
+.guia ol,.guia ul{padding-left:20px;margin:6px 0}
+.guia li{margin:4px 0;line-height:1.5}
+.guia .nota{background:var(--fsc2);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}
 .rr-head{background:var(--fsc2);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
 .rr-sec{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin-top:10px}
 .rr-sec h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--fsc);display:flex;align-items:center;gap:6px}
@@ -567,14 +601,21 @@ async function run(fn, msg){ if (ocupado) return; ocupado = true; document.query
   try { await fn(); fecharModal(); if(msg) toast(msg); await refresh(); } catch(e){ toast("Erro: "+e.message); document.querySelectorAll("#mf button, #mf input, #mf select, #mf textarea").forEach(b=>b.disabled=false); } finally { ocupado = false; } }
 
 // ====== NAVEGAÇÃO ======
+const ICON = {painel:'<path d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z"/>',pedidos:'<path d="M9 3h6a1 1 0 0 1 1 1v1h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2V4a1 1 0 0 1 1-1zM9 11h6M9 15h4"/>',
+  agenda:'<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4"/>',marcacoes:'<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 2v4M16 2v4M9 15l2 2 4-4"/>',
+  atletas:'<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6"/>',mais:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>'};
+function tabbar(){ const it=navItems(), prim=["painel","pedidos",clin()?"agenda":"marcacoes","atletas"].map(k=>it.find(x=>x[0]===k)).filter(Boolean), resto=it.filter(x=>!prim.includes(x)), restoOn=resto.some(x=>x[0]===view);
+  const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==="mais"?3.2:1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||ICON.painel}</svg>`;
+  return `<nav class="tabbar" aria-label="Navegação">${prim.map(([k,t,n])=>`<a href="#${k}" data-nav="${k}" class="${view===k?"on":""}">${ic(k)}${n?`<span class="bdg">${n}</span>`:""}${h(t.replace("Os meus atletas","Atletas"))}</a>`).join("")}<button type="button" data-act="mais" class="${restoOn?"on":""}">${ic("mais")}${resto.some(x=>x[2])?`<span class="bdg">${resto.reduce((s,x)=>s+(+x[2]||0),0)}</span>`:""}Mais</button></nav>`; }
 function navItems(){
   const pend = S.pedidos.filter(p=>p.estado==="pendente").length;
   const hojeN = S.marcacoes.filter(m=>diaDe(m.inicio)===hoje()&&m.estado==="marcada").length;
   const baixo = S.materiais.filter(m=>+m.stock < +m.stock_minimo).length;
   const encAprov = S.encomendas.filter(e=>e.estado==="aprovada").length, encSub = S.encomendas.filter(e=>e.estado==="submetida").length;
-  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["marcacoes","Marcações",(S.agendaDir||[]).filter(m=>diaDe(m.inicio)>=hoje()&&m.estado==="marcada").length],["atletas","Os meus atletas"],...(S.me.gere_encomendas?[["material","Encomendas",encAprov]]:[])];
+  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["marcacoes","Marcações",(S.agendaDir||[]).filter(m=>diaDe(m.inicio)>=hoje()&&m.estado==="marcada").length],["atletas","Os meus atletas"],...(S.me.gere_encomendas?[["material","Encomendas",encAprov]]:[]),["ajuda","Ajuda"]];
   const it = [["painel","Painel"],["pedidos","Pedidos",pend],["agenda","Agenda",hojeN],["atletas","Atletas"],["material","Material",S.me.papel==="admin"?encSub+encAprov||baixo:baixo],["relatorios","Relatórios"]];
   if (S.me.papel==="admin") it.push(["utilizadores","Utilizadores"]);
+  it.push(["ajuda","Ajuda"]);
   return it;
 }
 function render(){
@@ -587,6 +628,7 @@ function render(){
     ${navItems().map(([k,t,n])=>`<a href="#${k}" class="${view===k?"on":""}" data-nav="${k}">${t}${n?`<span class="badge">${n}</span>`:""}</a>`).join("")}
     <button class="btn s atualizar" data-act="atualizar" aria-label="Atualizar dados"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg> Atualizar</button>
     <div class="me"><b>${h(S.me.nome)}</b><br><span style="opacity:.85">${h(ambito)}</span>${demoSel}</div></nav>
+    ${tabbar()}
     <main>${store.demo?`<div class="demo">${DADOS_INICIAIS?"Versão local com a lista de espera de 30/11/2026. As alterações não ficam guardadas: servem para rever os dados antes de os carregar na plataforma.":"Modo demonstração — dados fictícios. As alterações não ficam guardadas."}</div>`:""}${(V[view]||V.painel)()}</main></div>`;
 }
 
@@ -639,7 +681,7 @@ V.pedidos = () => {
     ["continuidade","Continuidade",tri("continuidade")],["reavaliacao","Reavaliações",tri("reavaliacao")],["monitorizacao","Monitorização",tri("monitorizacao")],["exercicio","Exercício autónomo",tri("exercicio")],["referenciacao","Referenciados",tri("referenciacao")],
     ["aceite","Em tratamento",p=>p.estado==="aceite"],["recusado","Encerrados",p=>p.estado==="recusado"],["sem_necessidade","Já não precisam",p=>p.estado==="sem_necessidade"],["todos","Todos",()=>true]];
   if (!LISTAS.some(x=>x[0]===F.pedidos)) F.pedidos="triar";
-  const tabs = LISTAS.map(x=>[x[0],x[1]]), filtro = LISTAS.find(x=>x[0]===F.pedidos)[2], naFila = ["presencial","continuidade","reavaliacao"].includes(F.pedidos), emEspera = !["aceite","recusado","sem_necessidade","todos"].includes(F.pedidos);
+  const tabs = LISTAS.filter(x=>["triar","aceite","todos"].includes(x[0])||x[0]===F.pedidos||S.pedidos.some(x[2])).map(x=>[x[0],x[1]]), filtro = LISTAS.find(x=>x[0]===F.pedidos)[2], naFila = ["presencial","continuidade","reavaliacao"].includes(F.pedidos), emEspera = !["aceite","recusado","sem_necessidade","todos"].includes(F.pedidos);
   const FE = filaEspera(); const fm = F.pedMod||"";
   const l = S.pedidos.filter(p=>filtro(p)&&(!fm||(A(p.atleta_id)?.modalidade||"_")===fm)).sort((a,b)=>naFila?((A(a.atleta_id)?.modalidade||"_").localeCompare(A(b.atleta_id)?.modalidade||"_")||(FE.pos[a.id]?.n||0)-(FE.pos[b.id]?.n||0)):emEspera?a.criado_em.localeCompare(b.criado_em):b.criado_em.localeCompare(a.criado_em));
   return `<div class="top"><div><h1>Pedidos de fisioterapia</h1><p>${clin()?"Pedidos feitos pelos diretores, pela gestão ou pelos fisioterapeutas.":"Pedidos dos atletas dos seus escalões."}</p></div><div class="row">${clin()?`<button class="btn" data-act="pedir-conf">Pedir confirmação</button><button class="btn" data-act="importar">Importar lista</button>`:""}<button class="btn p" data-act="novo-pedido">Novo pedido</button></div></div>
@@ -964,6 +1006,46 @@ V.relatorios = () => {
   <div class="card"><h3>Gravidade (processos com alta)</h3>${grupo(e=>e.estado==="alta"?gravidade(diasAus(e)):null)}</div><div class="card"><h3>Por escalão</h3>${grupo(e=>tag(A(e.atleta_id)))}</div></div>`;
 };
 
+// ====== AJUDA (guia por perfil) ======
+V.ajuda = () => {
+  const instalar = `<h2>Instalar no telemóvel</h2><ul><li><b>iPhone:</b> abra a plataforma no Safari → botão Partilhar → «Adicionar ao ecrã principal».</li><li><b>Android:</b> abra no Chrome → menu ⋮ → «Instalar aplicação» ou «Adicionar ao ecrã principal».</li></ul>
+    <p class="small mute">A aplicação não guarda dados no telemóvel para usar sem rede: assim nenhum dado de saúde fica no aparelho.</p>`;
+  const seguranca = `<div class="nota">⚠️ Em caso de traumatismo grave, deformidade, perda de sensibilidade, dor muito intensa ou pancada na cabeça com sintomas, <b>não espere pela fisioterapia</b>: procure assistência médica (urgência ou 112).</div>`;
+  const dir = `<h2>Fazer um pedido (menos de 2 minutos)</h2><ol><li>Em <b>Pedidos</b> (ou no Painel) toque em <b>Novo pedido</b> e escreva o nome do atleta — aparecem os atletas existentes; se for novo, a plataforma pergunta se é algum parecido para não duplicar fichas.</li>
+      <li>Responda às 5 perguntas obrigatórias: <b>zona do corpo, lado, desde quando, se consegue treinar, se está a melhorar ou a piorar</b>. A dor é facultativa.</li>
+      <li>«Mais detalhes» é facultativo. Se não souber os pormenores, marque <b>«O atleta/encarregado preenche os sintomas»</b>: é criado um link de 48 h para enviar ao atleta.</li>
+      <li>«Pedir avaliação célere» informa o fisioterapeuta de um jogo próximo, mas <b>não muda a posição na lista</b>: a prioridade é sempre clínica.</li></ol>
+    <h2>Acompanhar os pedidos</h2><ul><li>Cada pedido mostra o estado: <i>Por triar, Pedido de informação, Triado — aguarda avaliação, Em monitorização, Encaminhado para avaliação médica…</i></li>
+      <li><b>Pedido de informação:</b> o fisioterapeuta faz uma pergunta; toque em <b>Responder</b>. O pedido volta à triagem com a data de entrada original.</li>
+      <li><b>Atualizar estado:</b> quando lhe pedirem confirmação (aviso amarelo), diga se o atleta mantém a necessidade, está a melhorar, já não tem queixas, está indisponível ou aguarda. «Já não apresenta queixas» fecha o pedido como resolução comunicada — não é uma alta clínica.</li>
+      <li>Nenhum pedido é fechado por falta de resposta.</li></ul>
+    <h2>Marcações e notificações</h2><ul><li>Em <b>Marcações</b> vê os atendimentos aprovados dos atletas das suas equipas.</li><li>No <b>Painel</b> recebe notificações de novas marcações, alterações e cancelamentos.</li></ul>
+    <h2>Estado dos atletas</h2><ul><li>Em <b>Os meus atletas</b> vê dois estados separados: o <b>estado do processo</b> (ex.: em tratamento) e a <b>disponibilidade desportiva</b> validada pelo fisioterapeuta (🏃 apto, treino condicionado, indisponível).</li><li>As <b>restrições para o treinador</b> aparecem com ⚠️ (ex.: «sem sprints esta semana»).</li><li>O que comunicou no pedido aparece a cinzento («Diretor: …») até o fisioterapeuta validar.</li></ul>
+    <h2>Seguro desportivo</h2><ul><li>No atleta, abra <b>Seguro</b> para atualizar o estado e anexar documentos do seguro (PDF ou foto, até 5 MB).</li></ul>
+    <h2>O que não vê, e porquê</h2><p>Diagnósticos, notas clínicas, exames e relatórios médicos são reservados aos fisioterapeutas (dados de saúde de menores, RGPD). Só vê os atletas das equipas que lhe estão atribuídas.</p>`;
+  const fis = `<h2>Triagem</h2><ol><li>Em <b>Pedidos → Por triar</b>, toque em <b>Triar pedido</b>. Vê os dias em espera, a informação em falta, processos ativos e o histórico.</li>
+      <li>Os <b>sinais ⚑</b> (dor ≥ 8, não treina, a piorar, dificuldade em apoiar, traumatismo com inchaço) chamam a atenção mas <b>não definem a prioridade</b>: cruze com o mecanismo, a limitação funcional e a evolução.</li>
+      <li>Escolha a decisão (pedir informação, avaliação focalizada/complexa, continuidade, reavaliação, monitorização, exercício autónomo, referenciação médica). Prioridade, duração, responsável e datas são seus.</li>
+      <li>As <b>observações confidenciais</b> só são vistas por fisioterapeutas. Com «Abrir logo o pedido seguinte» tria a lista de seguida.</li></ol>
+    <h2>Lista de espera</h2><p>Ordem: tratamentos de continuidade → reavaliações dentro do prazo → prioridade clínica → data de entrada. Os filtros não mudam a numeração.</p>
+    <h2>Agenda</h2><ol><li><b>Agenda → Gerar proposta de agenda</b>: escolha o dia. A proposta respeita horários, duração, responsável, voleibol fora da agenda da Inês, treinos (antes do treino só para quem treina) e não sobrepõe nem retira marcações.</li>
+      <li>Ajuste horas e durações, retire atendimentos e <b>Guarde proposta</b> (fica a tracejado). Quem fica de fora aparece com o motivo.</li>
+      <li>O <b>Carlos aprova e publica</b>: os diretores são notificados. Depois use <b>Copiar para WhatsApp</b> (só nomes, horas e equipas).</li>
+      <li><b>Horários e regras</b>: horários, férias, feriados, dias extra, treinos por equipa e intervalo entre atendimentos.</li></ol>
+    <h2>Depois do atendimento (segundos)</h2><ol><li>Na agenda toque em <b>Presença</b>. Se foi atendido, abre o <b>registo rápido</b>: tipo, evolução, tratamento, disponibilidade e restrições, e <b>próximo passo</b>.</li>
+      <li>O próximo passo coloca o atleta na lista certa (continuidade, reavaliação a 7/14 dias…) sem o voltar a inserir. «Alta clínica» abre a alta com critérios.</li>
+      <li>Notas SOAP, dor e plano para casa estão em «Notas clínicas detalhadas». Faltas não dão alta automática.</li></ol>
+    <h2>Processos e documentos</h2><ul><li>Ao abrir um processo, indique se é <b>lesão nova, recidiva ou exacerbação</b> — a plataforma avisa de possíveis recidivas, mas a decisão é sua.</li><li>Em cada processo, <b>📎 Documentos</b> guarda exames e relatórios (PDF/foto, até 5 MB), visíveis só a fisioterapeutas.</li>
+      <li>Não descarregue documentos em aparelhos partilhados e não envie dados clínicos por WhatsApp.</li></ul>`;
+  const ges = `<h2>Utilizadores e equipas</h2><ul><li><b>Utilizadores → Equipas</b>: crie equipas por escalão (A, B…). Desativar mantém o histórico.</li><li>Em cada diretor escolha as equipas; «Acesso a todas as equipas» para a diretora geral/secretaria. Nos fisioterapeutas: «Aprova as agendas» e «Modalidades que não atende».</li><li>Contas novas pedem nova palavra-passe no primeiro acesso. Se alguém se esquecer, use «Palavra-passe» para definir uma nova.</li></ul>
+    <h2>Confirmação dos pedidos</h2><p>Em <b>Pedidos → Pedir confirmação</b> marque os pedidos sem confirmação há 7/14 dias e copie o texto para o grupo dos diretores (sem dados clínicos).</p>
+    <h2>Relatórios</h2><p>Filtros por época, 90/30 dias e modalidade. «—» = sem dados suficientes; «0» = zero real. «Exportar (CSV)» só leva totais, sem nomes.</p>
+    <h2>Segurança e cópias</h2><ul><li>Cópia de segurança encriptada todos os domingos e <b>antes de cada alteração à base de dados</b> (inclui documentos anexados). A chave «FSC cópias de segurança» está guardada nas suas palavras-passe — sem ela as cópias não abrem.</li>
+      <li>Auditoria automática todas as segundas: confirma que nada é acessível sem sessão e que os dados estão na UE.</li><li>Procedimentos técnicos de manutenção e restauro: <a href="https://github.com/fayalsportclub/transportes/blob/main/docs/FSC-FISIO.md" target="_blank" rel="noopener">documentação técnica</a>.</li></ul>`;
+  const corpo = clin() ? fis + (S.me.papel==="admin"?ges:"") : dir;
+  return `<div class="top"><div><h1>Ajuda</h1><p>Guia para ${h(S.me.papel==="diretor"?"diretores de escalão":S.me.papel==="admin"?"a gestão e os fisioterapeutas":"fisioterapeutas")}.</p></div></div>
+  <div class="card guia">${seguranca}${corpo}${instalar}</div>`;
+};
 let USERNAMES = null;
 V.utilizadores = () => { if (!store.demo && !USERNAMES) store.conta({acao:"listar"}).then(m=>{ USERNAMES=m||{}; if(view==="utilizadores") render(); }).catch(()=>{ USERNAMES={}; });
   return `<div class="top"><div><h1>Utilizadores</h1><p>Perfis e acessos. Cada diretor só vê os atletas das equipas que lhe estão atribuídas.</p></div><div class="row"><button class="btn" data-act="equipas">Equipas</button><button class="btn p" data-act="novo-user">Novo utilizador</button></div></div>
@@ -1225,7 +1307,7 @@ function formEnc(e={}){
 
 // ====== EVENTOS ======
 document.addEventListener("click", async ev => {
-  const nav = ev.target.closest("[data-nav]"); if (nav){ ev.preventDefault(); view = nav.dataset.nav; location.hash = view; render(); scrollTo(0,0); return; }
+  const nav = ev.target.closest("[data-nav]"); if (nav){ ev.preventDefault(); fecharModal(); view = nav.dataset.nav; location.hash = view; render(); scrollTo(0,0); return; }
   const fbtn = ev.target.closest("[data-f]"); if (fbtn){ F[fbtn.dataset.f] = fbtn.dataset.v; render(); return; }
   const b = ev.target.closest("[data-act]");
   const at = ev.target.closest("[data-atleta]");
@@ -1239,6 +1321,11 @@ document.addEventListener("click", async ev => {
   if (act==="importar") return formImportar();
   if (act==="editar-pedido") return formPedido(S.pedidos.find(p=>p.id===id));
   if (act==="triar") return formTriagem(id);
+  if (act==="mais"){ const it=navItems(), prim=["painel","pedidos",clin()?"agenda":"marcacoes","atletas"];
+    const demoSel = store.demo ? `<label>Ver como (demo)</label><select data-act="demo-user">${store.perfisDemo().map(p=>`<option value="${h(p.id)}" ${p.id===S.me.id?"selected":""}>${h(p.nome)} — ${h(PAPEL[p.papel])}</option>`).join("")}</select>` : "";
+    return modal("Menu", `<div class="mais">${it.filter(x=>!prim.includes(x[0])).map(([k,t,n])=>`<a href="#${k}" data-nav="${k}"><span>${h(t)}</span>${n?`<span class="badge">${n}</span>`:"<span class=\"mute\">›</span>"}</a>`).join("")}</div>
+      <div class="rr-head" style="margin-top:14px"><b>${h(S.me.nome)}</b><br><span class="mute">${h(S.me.papel==="diretor"?(S.me.acesso_global?"Todas as equipas":(equipasDe(S.me).map(nomeEq).join(", ")||"Sem equipas")):PAPEL[S.me.papel])}</span></div>
+      ${demoSel}${store.demo?"":`<button type="button" class="btn d" data-act="sair" style="margin-top:12px;width:100%">Sair</button>`}`, null); }
   if (act==="ver-pedido"){ const p=S.pedidos.find(x=>x.id===id); if(!p) return; const a=A(p.atleta_id);
     return modal(`Pedido de ${fD(p.criado_em.slice(0,10))} — ${a?.nome||""}`, `${cartaoPedido(p,filaEspera(),true).replace('<div class="card">','<div>')}${p.estado==="pendente"?`<p class="small mute">Para triar ou alterar este pedido, abra-o em Pedidos.</p>`:""}`, null); }
   if (act==="anexar"){ fecharModal(); const s_=S.estado.find(x=>x.episodio_id===id); const ep=S.episodios.find(x=>x.id===id)||(s_?{id:s_.episodio_id,atleta_id:s_.atleta_id}:null); if(!ep) return toast("Processo não encontrado.");
