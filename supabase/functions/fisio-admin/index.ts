@@ -33,7 +33,20 @@ Deno.serve(async (req) => {
       modalidade: b.papel === "diretor" && MODS.includes(b.modalidade) ? b.modalidade : null,
       escaloes: b.papel === "diretor" && Array.isArray(b.escaloes) ? b.escaloes.map(String) : [],
       gere_encomendas: b.gere_encomendas === true,
+      acesso_global: b.papel === "diretor" && b.acesso_global === true,
     });
+    // Equipas do diretor (substitui a lista completa)
+    const gravarEquipas = async (id: string) => {
+      if (!Array.isArray(b.equipas)) return null;
+      const eqs = b.papel === "diretor" && b.acesso_global !== true ? b.equipas.map(String) : [];
+      const { error: d } = await fisio.from("diretor_equipas").delete().eq("perfil_id", id);
+      if (d) return d.message;
+      if (eqs.length) {
+        const { error: i } = await fisio.from("diretor_equipas").insert(eqs.map((e: string) => ({ perfil_id: id, equipa_id: e })));
+        if (i) return i.message;
+      }
+      return null;
+    };
 
     if (b.acao === "criar") {
       const user = String(b.username || "").trim().toLowerCase();
@@ -49,6 +62,8 @@ Deno.serve(async (req) => {
       }
       const { error: e2 } = await fisio.from("perfis").insert({ id: c.user.id, ...p, username: user, mudar_password: p.papel !== "admin" });
       if (e2) { await adm.auth.admin.deleteUser(c.user.id); return resp({ erro: e2.message }, 400); }
+      const e3 = await gravarEquipas(c.user.id);
+      if (e3) return resp({ erro: "Conta criada, mas as equipas não ficaram gravadas: " + e3 }, 400);
       return resp({ id: c.user.id });
     }
 
@@ -56,7 +71,9 @@ Deno.serve(async (req) => {
       const p = perfil();
       if (b.id === u.user.id && p.papel !== "admin") return resp({ erro: "Não pode retirar a si próprio o perfil de administrador" }, 400);
       const { error } = await fisio.from("perfis").update(p).eq("id", b.id);
-      return error ? resp({ erro: error.message }, 400) : resp({ ok: true });
+      if (error) return resp({ erro: error.message }, 400);
+      const e3 = await gravarEquipas(b.id);
+      return e3 ? resp({ erro: e3 }, 400) : resp({ ok: true });
     }
 
     if (b.acao === "password") {

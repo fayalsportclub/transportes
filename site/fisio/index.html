@@ -266,9 +266,16 @@ function seedReal(L){
 
 function DemoStore(){
   const D = DADOS_INICIAIS ? seedReal(DADOS_INICIAIS) : seed(); let meId = "u-admin";
+  // Equipas (demo): uma equipa «A» por escalão; diretores com as equipas dos seus escalões
+  D.equipas = []; Object.entries(ESCALOES).forEach(([m,l])=>l.forEach(e=>D.equipas.push({id:"eq-"+m+"-"+e,modalidade:m,escalao:e,nome:"A",ativo:true,antes_treino_so_se_treina:true})));
+  if (!DADOS_INICIAIS) D.equipas.push({id:"eq-futebol-Juvenis-B",modalidade:"futebol",escalao:"Juvenis",nome:"B",ativo:true,antes_treino_so_se_treina:true});
+  D.atletas.forEach(a=>{ const q=D.equipas.find(x=>x.modalidade===a.modalidade&&x.escalao===a.escalao&&x.nome==="A"); a.equipa_id=q?q.id:null; });
+  D.dirEq = [];
+  D.perfis.forEach(p=>{ if(p.papel!=="diretor") return; p.acesso_global = !p.modalidade && !(p.escaloes||[]).length;
+    if(!p.acesso_global) D.equipas.filter(q=>q.modalidade===p.modalidade&&(!(p.escaloes||[]).length||p.escaloes.includes(q.escalao))).forEach(q=>D.dirEq.push({perfil_id:p.id,equipa_id:q.id})); });
   const me = () => D.perfis.find(p=>p.id===meId);
   const clin = () => ["admin","fisio"].includes(me().papel);
-  const ve = a => clin() || (me().papel==="diretor" && (!me().modalidade || a.modalidade===me().modalidade) && (!me().escaloes.length || me().escaloes.includes(a.escalao)));
+  const ve = a => clin() || (me().papel==="diretor" && (me().acesso_global || D.dirEq.some(de=>{ if(de.perfil_id!==meId) return false; const q=D.equipas.find(x=>x.id===de.equipa_id); return q&&q.ativo&&(a.equipa_id?q.id===a.equipa_id:(q.modalidade===a.modalidade&&q.escalao===a.escalao)); })));
   const req = c => { if(!c) throw new Error("Sem permissão"); };
   const abrir = (atleta_id, dados, pedido_id=null) => { const id=uid();
     D.episodios.push({id,atleta_id,pedido_id,aberto_em:hoje(),aberto_por:meId,estado:"ativo",alta_em:null,alta_por:null,alta_criterios:[],alta_notas:"",recidiva:false,disponibilidade:"indisponivel",fase:"avaliacao",tratamento_tipos:[],tratamento_descricao:"",seguro_estado:"nao_ativado",seguro_data:null,seguro_seguradora:"",seguro_processo:"",seguro_notas:"",...dados}); return id; };
@@ -278,7 +285,7 @@ function DemoStore(){
       const at = D.atletas.filter(ve), ids = new Set(at.map(a=>a.id));
       const est = D.episodios.filter(e=>e.estado==="ativo"&&ids.has(e.atleta_id)).map(e=>({atleta_id:e.atleta_id,disponibilidade:e.disponibilidade,previsao_regresso:e.previsao_regresso,em_tratamento_desde:e.aberto_em,episodio_id:e.id,fase:e.fase,seguro_estado:e.seguro_estado,seguro_data:e.seguro_data,seguro_seguradora:e.seguro_seguradora,seguro_processo:e.seguro_processo}));
       const c = clin();
-      return {me:me(),perfis:D.perfis,atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
+      return {me:me(),perfis:D.perfis,equipas:D.equipas,dirEq:me().papel==="admin"?D.dirEq:D.dirEq.filter(d=>d.perfil_id===meId),atletas:at,pedidos:D.pedidos.filter(p=>ids.has(p.atleta_id)),estado:est,
         episodios:c?D.episodios:[],sessoes:c?D.sessoes:[],fichas:c?D.fichas:[],marcacoes:c?D.marcacoes:[],materiais:(c||me().gere_encomendas)?D.materiais:[],encomendas:(c||me().gere_encomendas)?D.encomendas:[],itens:(c||me().gere_encomendas)?D.itens:[]};
     },
     async criarPedido(p){ const a=D.atletas.find(x=>x.id===p.atleta_id); req(a&&ve(a)); const id=uid(); D.pedidos.push({id,criado_por:meId,criado_em:new Date().toISOString(),estado:"pendente",episodio_id:null,...p}); return id; },
@@ -303,7 +310,9 @@ function DemoStore(){
     async decidirEncomenda(id,ok,nota){ req(me().papel==="admin"); Object.assign(D.encomendas.find(e=>e.id===id),{estado:ok?"aprovada":"recusada",decisao_por:meId,decisao_em:new Date().toISOString(),decisao_nota:nota}); },
     async receberEncomenda(id,data){ req(clin()); const e=D.encomendas.find(x=>x.id===id); Object.assign(e,{estado:"recebida",recebida_em:data||hoje()});
       D.itens.filter(i=>i.encomenda_id===id&&i.material_id).forEach(i=>{const m=D.materiais.find(x=>x.id===i.material_id); if(m) m.stock=+m.stock+ +i.quantidade;}); },
-    async guardarPerfil(p){ req(me().papel==="admin"); const {username,password,acao,...q}=p; if(q.id) Object.assign(D.perfis.find(x=>x.id===q.id),q); else D.perfis.push({...q,id:uid(),ativo:true}); },
+    async guardarPerfil(p){ req(me().papel==="admin"); const {username,password,acao,equipas,...q}=p; if(!q.id) q.id=uid(); const ex=D.perfis.find(x=>x.id===q.id); if(ex) Object.assign(ex,q); else D.perfis.push({...q,ativo:true});
+      if(Array.isArray(equipas)){ D.dirEq=D.dirEq.filter(d=>d.perfil_id!==q.id); if(q.papel==="diretor"&&!q.acesso_global) equipas.forEach(e=>D.dirEq.push({perfil_id:q.id,equipa_id:e})); } },
+    async guardarEquipa(q){ req(me().papel==="admin"); if(q.id) Object.assign(D.equipas.find(x=>x.id===q.id),q); else { if(D.equipas.some(x=>x.modalidade===q.modalidade&&x.escalao===q.escalao&&x.nome===q.nome)) throw new Error("Essa equipa já existe"); D.equipas.push({...q,id:uid(),ativo:true}); } },
     async conta(b){ req(me().papel==="admin"); if(b.acao==="estado") D.perfis.find(x=>x.id===b.id).ativo=b.ativo; },
     async importarLista(rows){ req(clin()); for(const r of rows){ let a=(r.atleta_id&&D.atletas.find(x=>x.id===r.atleta_id))||D.atletas.find(x=>x.nome.toLowerCase()===r.nome.toLowerCase());
       if(!a){ a={id:uid(),nome:r.nome,modalidade:r.modalidade,escalao:r.escalao,ativo:true,consentimento_data:null}; D.atletas.push(a); }
@@ -326,10 +335,10 @@ function SupaStore(sb){
       user = (await sb.auth.getUser()).data.user;
       const me = ok(await sb.from("perfis").select("*").eq("id",user.id).maybeSingle());
       if(!me) throw new Error("Este utilizador ainda não tem perfil atribuído. Peça à gestão do clube.");
-      const [perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens] = await Promise.all(
-        ["perfis","atletas","pedidos","episodios","sessoes","fichas_clinicas","marcacoes","materiais","encomendas","encomenda_itens"].map(t=>all(t)));
+      const [perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,equipas,dirEq] = await Promise.all(
+        ["perfis","atletas","pedidos","episodios","sessoes","fichas_clinicas","marcacoes","materiais","encomendas","encomenda_itens","equipas","diretor_equipas"].map(t=>all(t)));
       const estado = ok(await sb.rpc("estado_atletas"));
-      return {me,perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,estado};
+      return {me,perfis,atletas,pedidos,episodios,sessoes,fichas,marcacoes,materiais,encomendas,itens,estado,equipas,dirEq};
     },
     async criarPedido(p){ return ok(await sb.from("pedidos").insert(p).select("id").single()).id; },
     async recusarPedido(id,t){ ok(await sb.rpc("recusar_pedido",{p_pedido:id,p_resposta:t})); },
@@ -357,6 +366,7 @@ function SupaStore(sb){
     async decidirEncomenda(id,o,n){ ok(await sb.rpc("decidir_encomenda",{p_encomenda:id,p_aprovar:o,p_nota:n})); },
     async receberEncomenda(id,d){ ok(await sb.rpc("receber_encomenda",{p_encomenda:id,p_data:d||null})); },
     async guardarPerfil(p){ return this.conta({acao:p.id?"perfil":"criar",...p}); },
+    async guardarEquipa(q){ q.id ? ok(await sb.from("equipas").update(q).eq("id",q.id)) : ok(await sb.from("equipas").insert(q)); },
     async conta(body){ const { data, error } = await sb.functions.invoke("fisio-admin",{ body });
       if (error){ let m=error.message; try { m=(await error.context.json()).erro||m; } catch {} throw new Error(m); } return data; },
     async importarLista(rows){
@@ -408,7 +418,11 @@ const sim = (a,b) => { a=normNome(a); b=normNome(b); if(!a||!b) return 0; if(a==
   return Math.max(r, contem, first>=.8 && (ta.length===1||tb.length===1||rest>=.75) ? .8 : 0); };
 const parecidos = (nome, lim=.78) => S.atletas.map(a=>({a,s:sim(nome,a.nome)})).filter(x=>x.s>=lim).sort((x,y)=>y.s-x.s).slice(0,6).map(x=>x.a);
 const nomeAt = a => a ? (clin() ? `<a href="#atleta" class="nome-at" data-atleta="${h(a.id)}">${h(a.nome)}</a>` : h(a.nome)) : "—";
-const tag = a => a ? `${MOD_ABR[a.modalidade]||"Modalidade ?"} ${a.escalao}` : "";
+const EQ = id => (S.equipas||[]).find(q=>q.id===id);
+const nomeEq = q => q ? `${MOD_ABR[q.modalidade]||""} ${q.escalao}${q.nome&&q.nome!=="A"?" "+q.nome:""}` : "";
+const tag = a => { if(!a) return ""; const q=a.equipa_id&&EQ(a.equipa_id); return q ? nomeEq(q) : `${MOD_ABR[a.modalidade]||"Modalidade ?"} ${a.escalao}`; };
+const equipasDe = p => (S.dirEq||[]).filter(d=>d.perfil_id===p.id).map(d=>EQ(d.equipa_id)).filter(Boolean);
+const optsEquipas = (sel, vazio) => `<option value="">${h(vazio)}</option>` + Object.entries(MODS).map(([m,t])=>{ const l=(S.equipas||[]).filter(q=>q.modalidade===m&&(q.ativo||q.id===sel)).sort((a,b)=>(a.escalao+a.nome).localeCompare(b.escalao+b.nome)); return l.length?`<optgroup label="${h(t)}">${l.map(q=>`<option value="${h(q.id)}" ${q.id===sel?"selected":""}>${h(nomeEq(q))}${q.ativo?"":" (inativa)"}</option>`).join("")}</optgroup>`:""; }).join("");
 const modN = m => MODS[m] || "Por confirmar";
 const porAtualizar = a => !a.modalidade || /confirmar/i.test(a.escalao||"");
 const diasAus = e => dias(e.data_lesao||e.aberto_em, e.alta_em);
@@ -454,7 +468,7 @@ function navItems(){
 function render(){
   const demoSel = store.demo ? `<label style="color:#fff;margin:0;font-weight:500">Ver como (demo)</label><select data-act="demo-user">${store.perfisDemo().map(p=>`<option value="${h(p.id)}" ${p.id===S.me.id?"selected":""}>${h(p.nome)} — ${h(PAPEL[p.papel])}${p.modalidade?" "+h(MODS[p.modalidade]):""}</option>`).join("")}</select>`
     : `<button class="btn s" data-act="sair" style="margin-top:6px;width:100%">Sair</button>`;
-  const ambito = S.me.papel==="diretor" ? `${MODS[S.me.modalidade]||"Todas as modalidades"} · ${S.me.escaloes.length?S.me.escaloes.join(", "):"todos os escalões"}` : PAPEL[S.me.papel];
+  const ambito = S.me.papel==="diretor" ? (S.me.acesso_global ? "Todas as equipas" : (equipasDe(S.me).map(nomeEq).join(", ")||"Sem equipas atribuídas")) : PAPEL[S.me.papel];
   root.innerHTML = `<div class="app"><nav class="side">
     <div class="brand"><img class="crest" alt="Fayal Sport Club" src="${CREST}">
     <div><b>FSC Fisio</b><small>Fayal Sport Club · Fisioterapia</small></div></div>
@@ -658,9 +672,9 @@ V.relatorios = () => {
 
 let USERNAMES = null;
 V.utilizadores = () => { if (!store.demo && !USERNAMES) store.conta({acao:"listar"}).then(m=>{ USERNAMES=m||{}; if(view==="utilizadores") render(); }).catch(()=>{ USERNAMES={}; });
-  return `<div class="top"><div><h1>Utilizadores</h1><p>Perfis e acessos. Os diretores só veem os atletas dos escalões atribuídos; sem modalidade, veem todas.</p></div><button class="btn p" data-act="novo-user">Novo utilizador</button></div>
-  <div class="card"><table class="stack"><thead><tr><th>Nome</th><th>Utilizador</th><th>Perfil</th><th>Modalidade</th><th>Escalões</th><th></th></tr></thead><tbody>
-  ${S.perfis.map(p=>`<tr style="${p.ativo===false?"opacity:.55":""}"><td><b>${h(p.nome)}</b>${p.ativo===false?" "+chip("recusado","Suspenso"):""}</td><td>${store.demo?"—":(USERNAMES?h(USERNAMES[p.id]||"—"):`<span class="mute small">a carregar…</span>`)}</td><td>${h(PAPEL[p.papel])}</td><td>${h(p.papel==="diretor"?(MODS[p.modalidade]||"Todas"):"—")}</td><td>${p.papel==="diretor"?h(p.escaloes?.length?p.escaloes.join(", "):"Todos"):"—"}${p.gere_encomendas?" "+chip("f-tratamento","Encomendas"):""}</td><td><div class="row"><button class="btn s" data-act="editar-user" data-id="${h(p.id)}">Editar</button>${store.demo?"":`<button class="btn s" data-act="pw-user" data-id="${h(p.id)}">Palavra-passe</button>`}${p.id!==S.me.id?`<button class="btn s" data-act="estado-user" data-id="${h(p.id)}">${p.ativo===false?"Reativar":"Suspender"}</button><button class="btn s d" data-act="apagar-user" data-id="${h(p.id)}">Apagar</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`; };
+  return `<div class="top"><div><h1>Utilizadores</h1><p>Perfis e acessos. Cada diretor só vê os atletas das equipas que lhe estão atribuídas.</p></div><div class="row"><button class="btn" data-act="equipas">Equipas</button><button class="btn p" data-act="novo-user">Novo utilizador</button></div></div>
+  <div class="card"><table class="stack"><thead><tr><th>Nome</th><th>Utilizador</th><th>Perfil</th><th>Equipas</th><th></th></tr></thead><tbody>
+  ${S.perfis.map(p=>`<tr style="${p.ativo===false?"opacity:.55":""}"><td><b>${h(p.nome)}</b>${p.ativo===false?" "+chip("recusado","Suspenso"):""}</td><td>${store.demo?"—":(USERNAMES?h(USERNAMES[p.id]||"—"):`<span class="mute small">a carregar…</span>`)}</td><td>${h(PAPEL[p.papel])}</td><td>${p.papel==="diretor"?(p.acesso_global?"Todas":(equipasDe(p).map(q=>h(nomeEq(q))).join(", ")||`<span class="mute">Nenhuma</span>`)):"—"}${p.gere_encomendas?" "+chip("f-tratamento","Encomendas"):""}</td><td><div class="row"><button class="btn s" data-act="editar-user" data-id="${h(p.id)}">Editar</button>${store.demo?"":`<button class="btn s" data-act="pw-user" data-id="${h(p.id)}">Palavra-passe</button>`}${p.id!==S.me.id?`<button class="btn s" data-act="estado-user" data-id="${h(p.id)}">${p.ativo===false?"Reativar":"Suspender"}</button><button class="btn s d" data-act="apagar-user" data-id="${h(p.id)}">Apagar</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`; };
 
 // ====== IMPORTAR LISTA (texto da lista de espera) ======
 const CAMPOS_PEDIDO = ["localizacao","data_inicio","como_surgiu","contexto","dor","edema","limitacao","capacidade","evolucao","avaliado_antes","tratamento_previo","observacoes","prioridade"];
@@ -904,11 +918,12 @@ document.addEventListener("click", async ev => {
     async()=>{const o=fd(); await run(()=>store.guardarFicha({atleta_id:id,membro_dominante:nul(o.membro_dominante),posicao:o.posicao,altura_cm:nul(o.altura_cm),peso_kg:nul(o.peso_kg),exame_medico_data:nul(o.exame_medico_data),
       antecedentes:o.antecedentes,cirurgias:o.cirurgias,doencas:o.doencas,medicacao:o.medicacao,alergias:o.alergias,notas:o.notas}),"Ficha guardada.");}); }
   if (act==="novo-atleta"||act==="editar-atleta"){ const a=act==="editar-atleta"?A(id):{}; return modal(a.id?"Dados do atleta":"Novo atleta", `<label>Nome</label><input name="nome" required value="${h(a.nome||"")}">
-    <div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,a.modalidade||"","Por confirmar")}</select></div><div><label>Escalão</label><input name="escalao" list="escs" required value="${h(a.escalao||"")}"><datalist id="escs">${Object.values(ESCALOES).flat().map(e=>`<option value="${h(e)}">`).join("")}</datalist></div>
+    <label>Equipa</label><select name="equipa_id">${optsEquipas(a.equipa_id||"","Por atribuir (usar modalidade e escalão abaixo)")}</select>
+    <div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,a.modalidade||"","Por confirmar")}</select></div><div><label>Escalão</label><input name="escalao" list="escs" value="${h(a.escalao||"")}"><datalist id="escs">${Object.values(ESCALOES).flat().map(e=>`<option value="${h(e)}">`).join("")}</datalist></div>
     <div><label>Data de nascimento</label><input type="date" name="data_nascimento" value="${h(a.data_nascimento||"")}"></div><div><label>Género</label><select name="genero">${opts({M:"Masculino",F:"Feminino"},a.genero||"","—")}</select></div></div>
     <label>Contacto (atleta ou encarregado de educação)</label><input name="contacto_ee" value="${h(a.contacto_ee||"")}">
     <label>Consentimento para dados de saúde recebido em</label><input type="date" name="consentimento_data" value="${h(a.consentimento_data||"")}">`,
-    async()=>{const o=fd(); if(!o.nome||!o.escalao) return toast("Indique nome e escalão."); await run(()=>store.guardarAtleta({...(a.id?{id:a.id}:{}),nome:o.nome,modalidade:nul(o.modalidade),escalao:o.escalao,data_nascimento:nul(o.data_nascimento),genero:nul(o.genero),contacto_ee:o.contacto_ee,consentimento_data:nul(o.consentimento_data)}),"Atleta guardado.");}); }
+    async()=>{const o=fd(); const q=o.equipa_id&&EQ(o.equipa_id); if(q){ o.modalidade=q.modalidade; o.escalao=q.escalao; } if(!o.nome||!o.escalao) return toast("Indique nome e equipa (ou escalão)."); await run(()=>store.guardarAtleta({...(a.id?{id:a.id}:{}),nome:o.nome,equipa_id:o.equipa_id||null,modalidade:nul(o.modalidade),escalao:o.escalao,data_nascimento:nul(o.data_nascimento),genero:nul(o.genero),contacto_ee:o.contacto_ee,consentimento_data:nul(o.consentimento_data)}),"Atleta guardado.");}); }
   if (act==="nova-marc") return formMarc({}, b.dataset.atletaId);
   if (act==="marc-edit") return formMarc(S.marcacoes.find(m=>m.id===id));
   if (act==="presenca"){ const m=S.marcacoes.find(x=>x.id===id); const a=A(m.atleta_id);
@@ -949,11 +964,18 @@ document.addEventListener("click", async ev => {
   if (act==="enc-receber") return modal("Registar receção", `<label>Data de receção</label><input type="date" name="data" value="${hoje()}"><p class="small mute">As quantidades dos artigos do catálogo são somadas ao stock.</p>`, async()=>{const o=fd(); await run(()=>store.receberEncomenda(id,o.data),"Receção registada e stock atualizado.");},"Confirmar receção");
   if (act==="novo-user"||act==="editar-user"){ const p=act==="editar-user"?P(id):{papel:"diretor",escaloes:[]}; return modal(p.id?"Editar utilizador":"Novo utilizador", `<label>Nome</label><input name="nome" value="${h(p.nome||"")}">
     ${!p.id&&!store.demo?`<div class="f2"><div><label>Utilizador (para entrar)</label><input name="username" autocapitalize="none" spellcheck="false" placeholder="ex.: carlos.garcia"></div><div><label>Palavra-passe inicial (mín. 8)</label><input type="password" name="password" autocomplete="new-password"></div></div>`:""}
-    <div class="f2"><div><label>Perfil</label><select name="papel">${opts(PAPEL,p.papel)}</select></div><div><label>Modalidade (diretores)</label><select name="modalidade">${opts(MODS,p.modalidade||"","Todas (diretor geral)")}</select></div></div>
-    <label>Escalões a cargo (diretores; nenhum = todos os escalões)</label>${checks("escaloes",[...new Set(Object.values(ESCALOES).flat())],p.escaloes||[])}
+    <label>Perfil</label><select name="papel">${opts(PAPEL,p.papel)}</select>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" name="acesso_global" value="1" ${p.acesso_global?"checked":""} style="width:auto;min-height:0;margin-top:3px"><span>Acesso a todas as equipas <span class="mute small">(diretora geral / secretaria — nunca vê dados clínicos)</span></span></label>
+    <label>Equipas a cargo (diretores)</label>${Object.entries(MODS).map(([m,t])=>{ const ix=e=>{const i=(ESCALOES[m]||[]).indexOf(e); return i<0?99:i;}; const l=(S.equipas||[]).filter(q=>q.modalidade===m&&q.ativo).sort((x,y)=>ix(x.escalao)-ix(y.escalao)||x.escalao.localeCompare(y.escalao)||x.nome.localeCompare(y.nome)); const sel=equipasDe(p).map(q=>q.id); return l.length?`<div class="small mute" style="margin:8px 0 2px">${h(t)}</div><div class="opts">${l.map(q=>`<label><input type="checkbox" name="equipas" value="${h(q.id)}" ${sel.includes(q.id)?"checked":""}>${h(q.escalao+(q.nome&&q.nome!=="A"?" "+q.nome:""))}</label>`).join("")}</div>`:""; }).join("")}
     <label><input type="checkbox" name="gere_encomendas" value="1" ${p.gere_encomendas?"checked":""} style="width:auto;min-height:0"> Faz as encomendas de material (secretaria)</label>`,
     async()=>{const o=fd(); if(!o.nome) return toast("Indique o nome."); if(!p.id&&!store.demo&&(!o.username||!o.password)) return toast("Indique utilizador e palavra-passe.");
-      await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:o.papel==="diretor"?nul(o.modalidade):null,escaloes:o.papel==="diretor"?arr(o.escaloes):[],gere_encomendas:!!o.gere_encomendas}),"Utilizador guardado.");}); }
+      await run(()=>store.guardarPerfil({...(p.id?{id:p.id}:{username:o.username,password:o.password}),nome:o.nome,papel:o.papel,modalidade:null,escaloes:[],acesso_global:o.papel==="diretor"&&!!o.acesso_global,equipas:o.papel==="diretor"&&!o.acesso_global?arr(o.equipas):[],gere_encomendas:!!o.gere_encomendas}),"Utilizador guardado.");}); }
+  if (act==="equipas") return modal("Equipas", `<p class="small mute">Crie as equipas de cada escalão (A, B…). Desativar uma equipa retira o acesso dos diretores a essa equipa, mas mantém o histórico.</p>
+    <table class="stack"><thead><tr><th>Equipa</th><th>Atletas</th><th>Estado</th><th></th></tr></thead><tbody>${(S.equipas||[]).slice().sort((a,b)=>(a.modalidade+a.escalao+a.nome).localeCompare(b.modalidade+b.escalao+b.nome)).map(q=>`<tr><td><b>${h(nomeEq(q))}</b></td><td>${S.atletas.filter(a=>a.equipa_id===q.id).length}</td><td>${q.ativo?"Ativa":chip("recusado","Inativa")}</td><td><button class="btn s" data-act="eq-ativo" data-id="${h(q.id)}">${q.ativo?"Desativar":"Ativar"}</button></td></tr>`).join("")}</tbody></table>
+    <h3 style="margin-top:16px">Nova equipa</h3><div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,"")}</select></div><div><label>Escalão</label><input name="escalao" list="escsEq" placeholder="ex.: Juvenis"><datalist id="escsEq">${[...new Set(Object.values(ESCALOES).flat())].map(e=>`<option value="${h(e)}">`).join("")}</datalist></div></div>
+    <label>Nome da equipa</label><input name="nome" value="B" placeholder="A, B, …">`,
+    async()=>{ const o=fd(); if(!o.escalao||!o.nome) return toast("Indique escalão e nome."); await run(()=>store.guardarEquipa({modalidade:o.modalidade,escalao:o.escalao.trim(),nome:o.nome.trim()}),"Equipa criada."); },"Criar equipa");
+  if (act==="eq-ativo"){ const q=EQ(id); return run(()=>store.guardarEquipa({id,ativo:!q.ativo}), q.ativo?"Equipa desativada.":"Equipa ativada."); }
   if (act==="pw-user") return modal(`Nova palavra-passe — ${P(id).nome}`, `<label>Nova palavra-passe (mínimo 8 caracteres)</label><input type="password" name="password" minlength="8" autocomplete="new-password" required>`,
     async()=>{const o=fd(); if((o.password||"").length<8) return toast("Mínimo 8 caracteres."); await run(()=>store.conta({acao:"password",id,password:o.password}),"Palavra-passe alterada.");});
   if (act==="apagar-user"){ const p=P(id); return modal(`Apagar utilizador — ${p.nome}`, `<p>A conta de <b>${h(p.nome)}</b> vai ser apagada e deixa de poder entrar. Esta ação não pode ser desfeita.</p><p class="small mute">Se a pessoa já registou pedidos ou sessões, a conta não é apagada: use «Suspender».</p>`,
