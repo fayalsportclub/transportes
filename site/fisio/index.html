@@ -959,6 +959,15 @@ document.addEventListener("change", ev => {
 });
 document.addEventListener("input", ev => { if (ev.target.dataset.filter==="q"){ F.q=ev.target.value; const pos=ev.target.selectionStart; render(); const i=document.querySelector('[data-filter="q"]'); i.focus(); i.setSelectionRange(pos,pos); } });
 document.addEventListener("keydown", ev => { if (ev.key==="Escape") fecharModal(); });
+// atualização automática: a cada 60 s e ao voltar à app, sem janelas abertas nem campos em edição
+let ultimaAtual = Date.now();
+async function atualizarSilencioso(){
+  if (!store || store.demo || !S.me || document.getElementById("ov") || ocupado) return;
+  const ae = document.activeElement; if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
+  try { S = await store.load(); ultimaAtual = Date.now(); if (!document.getElementById("ov")) render(); } catch {}
+}
+setInterval(()=>{ if (document.visibilityState==="visible") atualizarSilencioso(); }, 60000);
+document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible" && Date.now()-ultimaAtual>15000) atualizarSilencioso(); });
 addEventListener("hashchange", () => { const k=location.hash.slice(1); if (k && k!==view && (V[k]) && (k!=="atleta"||sel.atleta)){ view=k; render(); } });
 
 // ====== ARRANQUE ======
