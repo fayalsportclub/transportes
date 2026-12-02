@@ -26,6 +26,7 @@ create trigger marcacoes_liga_pedido before insert or update on marcacoes for ea
 
 -- Depois de gravar/apagar: atualiza o estado «Agendado» do pedido
 create or replace function tg_marcacao_agenda_pedido() returns trigger language plpgsql security definer set search_path = fisio, public as $$
+declare v_rpc text := coalesce(current_setting('fisio.rpc', true), '');
 begin
   perform set_config('fisio.rpc', '1', true);
   if tg_op in ('UPDATE','DELETE') then
@@ -39,7 +40,7 @@ begin
     update pedidos set marcacao_id = new.id, agendado_em = coalesce(agendado_em, now())
      where id = new.pedido_id and estado = 'pendente' and (marcacao_id is null or marcacao_id = new.id);
   end if;
-  perform set_config('fisio.rpc', '', true);
+  perform set_config('fisio.rpc', v_rpc, true);   -- repõe o valor anterior (pode estar dentro de outra RPC)
   return null;
 end $$;
 drop trigger if exists marcacoes_agenda_pedido on marcacoes;
