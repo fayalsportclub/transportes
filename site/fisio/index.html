@@ -267,6 +267,7 @@ const DIAG_PH = "Em tratamento — região e diagnóstico por atualizar";
 const diagTxt = e => !e.diagnostico ? "sem diagnóstico" : e.diagnostico===DIAG_PH ? "diagnóstico por atualizar" : e.diagnostico;
 const chip = (cls, txt) => `<span class="chip ${h(cls)}">${h(txt)}</span>`;
 // Escalões de uma modalidade (sem repetidos), com «Por confirmar»; mantém um valor antigo que já esteja gravado
+const CAMPO_CT = {data_nascimento:"Data de nascimento",genero:"Género",telefone:"Telemóvel do atleta",email:"Email do atleta",ee_nome:"Encarregado de educação",ee_parentesco:"Parentesco",ee_telefone:"Telemóvel do EE",ee_email:"Email do EE"};
 const escOpts = (mod, sel) => { const l=[...new Set(mod ? (ESCALOES[mod]||[]) : Object.values(ESCALOES).flat())].filter(e=>e!=="Por confirmar");
   if (sel && sel!=="Por confirmar" && !l.includes(sel)) l.push(sel);
   return `<option value="Por confirmar">Por confirmar</option>` + l.map(e=>`<option value="${h(e)}" ${e===sel?"selected":""}>${h(e)}</option>`).join(""); };
@@ -293,7 +294,7 @@ function seed(){
   for (const [m,e,g,n] of plan) for (let i=0;i<n;i++,k++){
     const first = g==="F" ? nm[10+(k%8)] : nm[k%10];
     atletas.push({id:"a"+k,fsc_digital_id:String(1000+k),nome:`${first} ${ap[(k*5)%14]} ${ap[(k*3+2)%14]}`,modalidade:m,escalao:e,genero:g,
-      data_nascimento:`${anoEsc[e]+(k%2)}-${pad(1+k%12)}-${pad(1+(k*7)%27)}`,equipa:e,contacto_ee:`9${pad(10+k)} 123 4${pad(k)}`,consentimento_data:k%9===4?null:"2026-09-15",ativo:true});
+      data_nascimento:`${anoEsc[e]+(k%2)}-${pad(1+k%12)}-${pad(1+(k*7)%27)}`,equipa:e,ee_telefone:`9${pad(10+k)} 123 4${pad(k)}`,consentimento_data:k%9===4?null:"2026-09-15",ativo:true});
   }
   const pedidos=[], episodios=[], sessoes=[], fichas=[], marcacoes=[];
   const mk = (ai, o, lesao, reg, lado, tec, diag, mec, ctx, disp, ses, alta, fisio="u-rita", recid=false) => {
@@ -910,7 +911,7 @@ V.atleta = () => {
   const ficha = [["Membro dominante",f.membro_dominante],["Posição",f.posicao],["Altura / peso",f.altura_cm?`${f.altura_cm} cm / ${f.peso_kg??"—"} kg`:""],["Exame médico-desportivo",f.exame_medico_data?fD(f.exame_medico_data):""],
     ["Lesões anteriores",f.antecedentes],["Cirurgias",f.cirurgias],["Condições de saúde",f.doencas],["Medicação",f.medicacao],["Alergias",f.alergias],["Notas",f.notas]].filter(x=>x[1]);
   return `<div class="top"><div><a href="#atletas" data-nav="atletas" class="small">← Atletas</a><h1>${h(a.nome)}</h1>
-  <p>${h(modN(a.modalidade))} · ${h(a.escalao)}${a.data_nascimento?` · ${idade(a.data_nascimento)} anos`:""}${a.contacto_ee?` · Contacto: ${h(a.contacto_ee)}`:""}</p>${st?`<div style="margin-top:6px">${estadoCell(a.id)}</div>`:""}</div>
+  <p>${h(modN(a.modalidade))} · ${h(a.escalao)}${a.data_nascimento?` · ${idade(a.data_nascimento)} anos`:""}${a.telefone?` · Tel.: ${h(a.telefone)}`:""}${a.ee_telefone?` · EE${a.ee_nome?" ("+h(a.ee_nome)+")":""}: ${h(a.ee_telefone)}`:""}${!a.telefone&&!a.ee_telefone&&a.contacto_ee?` · Contacto: ${h(a.contacto_ee)}`:""}${!a.telefone&&!a.ee_telefone&&!a.contacto_ee?` · <span class="mute">sem contacto</span>`:""}${a.divergencias_fsc?` ${chip("pendente","Contactos diferentes na FSC Digital")}`:""}</p>${st?`<div style="margin-top:6px">${estadoCell(a.id)}</div>`:""}</div>
   <div class="row"><button class="btn" data-act="nova-marc" data-atleta-id="${h(a.id)}">Marcar sessão</button><button class="btn" data-act="abrir-ep" data-id="${h(a.id)}">Abrir processo</button><button class="btn" data-act="editar-atleta" data-id="${h(a.id)}">Dados</button></div></div>
   ${porAtualizar(a)?`<p class="warn">Dados do atleta por atualizar: confirme modalidade e escalão em «Dados».</p>`:""}
   <div class="grid g21"><div>
@@ -1282,11 +1283,11 @@ async function abrirLink(id){ const p=S.pedidos.find(x=>x.id===id); const a=A(p.
     let tok; try { tok = await store.linkPedido(id); } catch(e){ return toast("Erro: "+e.message); }
     const url = new URL("formulario.html?t="+tok, location.href).href;
     const msg = `Olá! O Fayal Sport Club pede que preencha o formulário de fisioterapia de ${a.nome.split(" ")[0]}: ${url}\nVálido 48 horas e só pode ser enviado uma vez.`;
-    const tel = telWa(a.contacto_ee);
+    const ctW = a.ee_telefone||a.telefone||a.contacto_ee; const tel = telWa(ctW);
     await refresh();
     return modal(`Formulário para ${a.nome}`, `<p class="small mute">Link de uso único, válido 48 horas. Quem o abrir vê só o primeiro nome do atleta e as perguntas.</p>
     <pre class="wa" id="watxt">${h(msg)}</pre>
-    <div class="row"><a class="btn p" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${tel?"Enviar por WhatsApp para "+h(a.contacto_ee):"Abrir WhatsApp (escolher contacto)"}</a><button type="button" class="btn" data-act="copiar">Copiar mensagem</button></div>
+    <div class="row"><a class="btn p" href="https://wa.me/${tel}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${tel?"Enviar por WhatsApp para "+h(ctW):"Abrir WhatsApp (escolher contacto)"}</a><button type="button" class="btn" data-act="copiar">Copiar mensagem</button></div>
     ${tel?"":`<p class="small warn" style="margin-top:10px">Este atleta não tem contacto registado. Registe-o em «Dados» na ficha do atleta para o envio ficar direto.</p>`}`, null); }
 const podeApagarAnx = x => clin() || (x.tipo==="seguro"&&x.autor===S.me.id);
 function listaAnexos(l){ return l.length?`<div>${l.map(x=>`<div class="anx-i"><span class="anx-ic">${x.mime==="application/pdf"?"PDF":"FOTO"}</span><div style="min-width:0;flex:1"><a data-act="abrir-anexo" data-id="${h(x.id)}" class="anx-n">${h(x.nome)}</a><div class="small mute">${h(TIPO_ANX[x.tipo])} · ${fTam(x.tamanho)} · ${fDc(x.criado_em.slice(0,10))} · ${h(nomeP(x.autor)||"")}${x.descricao?" · "+h(x.descricao):""}</div></div>${podeApagarAnx(x)?`<button type="button" class="btn s d" data-act="apagar-anexo" data-id="${h(x.id)}" aria-label="Apagar documento">Apagar</button>`:""}</div>`).join("")}</div>`:`<p class="small mute" style="margin:6px 0">Sem documentos.</p>`; }
@@ -1469,9 +1470,13 @@ document.addEventListener("click", async ev => {
     <label>Equipa</label><select name="equipa_id">${optsEquipas(a.equipa_id||"","Por atribuir (usar modalidade e escalão abaixo)")}</select>
     <div class="f2"><div><label>Modalidade</label><select name="modalidade">${opts(MODS,a.modalidade||"","Por confirmar")}</select></div><div><label>Escalão</label><select name="escalao">${escOpts(a.modalidade||"", a.escalao||"")}</select></div>
     <div><label>Data de nascimento</label><input type="date" name="data_nascimento" value="${h(a.data_nascimento||"")}"></div><div><label>Género</label><select name="genero">${opts({M:"Masculino",F:"Feminino"},a.genero||"","—")}</select></div></div>
-    <label>Contacto (atleta ou encarregado de educação)</label><input name="contacto_ee" value="${h(a.contacto_ee||"")}">
+    <div class="f2"><div><label>Telemóvel do atleta</label><input name="telefone" inputmode="tel" value="${h(a.telefone||"")}"></div><div><label>Email do atleta</label><input name="email" type="email" value="${h(a.email||"")}"></div></div>
+    <div class="f2"><div><label>Encarregado de educação</label><input name="ee_nome" value="${h(a.ee_nome||"")}" placeholder="nome"></div><div><label>Parentesco</label><input name="ee_parentesco" value="${h(a.ee_parentesco||"")}" placeholder="ex.: mãe"></div></div>
+    <div class="f2"><div><label>Telemóvel do EE</label><input name="ee_telefone" inputmode="tel" value="${h(a.ee_telefone||"")}"></div><div><label>Email do EE</label><input name="ee_email" type="email" value="${h(a.ee_email||"")}"></div></div>
+    ${a.contacto_ee?`<label>Outro contacto (registo antigo)</label><input name="contacto_ee" value="${h(a.contacto_ee)}">`:""}
+    ${a.divergencias_fsc?`<p class="warn">Na FSC Digital estes dados são diferentes: ${Object.entries(a.divergencias_fsc).map(([k,v])=>`<b>${h(CAMPO_CT[k]||k)}</b>: ${h(v.fsc_digital)}`).join(" · ")}. Corrija aqui se for o caso; ao guardar, o aviso desaparece.</p>`:""}
     <label>Consentimento para dados de saúde recebido em</label><input type="date" name="consentimento_data" value="${h(a.consentimento_data||"")}">`,
-    async()=>{const o=fd(); const q=o.equipa_id&&EQ(o.equipa_id); if(q){ o.modalidade=q.modalidade; o.escalao=q.escalao; } if(!o.nome||!o.escalao) return toast("Indique nome e equipa (ou escalão)."); await run(()=>store.guardarAtleta({...(a.id?{id:a.id}:{}),nome:o.nome,equipa_id:o.equipa_id||null,modalidade:nul(o.modalidade),escalao:o.escalao,data_nascimento:nul(o.data_nascimento),genero:nul(o.genero),contacto_ee:o.contacto_ee,consentimento_data:nul(o.consentimento_data)}),"Atleta guardado.");});
+    async()=>{const o=fd(); const q=o.equipa_id&&EQ(o.equipa_id); if(q){ o.modalidade=q.modalidade; o.escalao=q.escalao; } if(!o.nome||!o.escalao) return toast("Indique nome e equipa (ou escalão)."); await run(()=>store.guardarAtleta({...(a.id?{id:a.id}:{}),nome:o.nome,equipa_id:o.equipa_id||null,modalidade:nul(o.modalidade),escalao:o.escalao,data_nascimento:nul(o.data_nascimento),genero:nul(o.genero),telefone:nul(o.telefone),email:nul(o.email),ee_nome:nul(o.ee_nome),ee_parentesco:nul(o.ee_parentesco),ee_telefone:nul(o.ee_telefone),ee_email:nul(o.ee_email),...(a.contacto_ee?{contacto_ee:nul(o.contacto_ee)}:{}),...(a.divergencias_fsc?{divergencias_fsc:null}:{}),consentimento_data:nul(o.consentimento_data)}),"Atleta guardado.");});
     const ms=document.querySelector("#mf [name=modalidade]"), es=document.querySelector("#mf [name=escalao]"), eq=document.querySelector("#mf [name=equipa_id]");
     ms?.addEventListener("change",()=>{ es.innerHTML=escOpts(ms.value, es.value); });
     eq?.addEventListener("change",()=>{ const q=EQ(eq.value); if(q){ ms.value=q.modalidade; es.innerHTML=escOpts(q.modalidade, q.escalao); } });

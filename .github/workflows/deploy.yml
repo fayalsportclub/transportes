@@ -89,6 +89,13 @@ jobs:
           supabase functions deploy fisio-admin --project-ref "$REF" --no-verify-jwt --use-api
           supabase functions deploy fsc-api --project-ref "$REF" --no-verify-jwt --use-api
 
+      - name: Fisioterapia — chave da API da FSC Digital
+        env:
+          FSC_API_KEY: ${{ secrets.FSC_API_KEY }}
+        run: |
+          if [ -n "$FSC_API_KEY" ]; then supabase secrets set FSC_API_KEY="$FSC_API_KEY" --project-ref "$REF"; echo "Chave definida.";
+          else echo "::notice::Segredo FSC_API_KEY não definido no GitHub — a API da FSC Digital fica desligada."; fi
+
       - name: Fisioterapia — expor o esquema "fisio" na API
         run: |
           API="https://api.supabase.com/v1/projects/$REF/postgrest"
