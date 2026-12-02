@@ -1479,15 +1479,22 @@ document.addEventListener("click", async ev => {
   if (act==="nova-marc") return formMarc({}, b.dataset.atletaId);
   if (act==="marc-edit") return formMarc(S.marcacoes.find(m=>m.id===id));
   if (act==="presenca"){ const m=S.marcacoes.find(x=>x.id===id); const a=A(m.atleta_id);
-    return modal(`Presença — ${a.nome}`, `<p class="small mute">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)} · ${m.fisio_id?h(nomeP(m.fisio_id)):"fisioterapeuta por definir"}</p>${radios("estado",{compareceu:MARC.compareceu,atrasado_atendido:MARC.atrasado_atendido,atrasado_nao_atendido:MARC.atrasado_nao_atendido,faltou:MARC.faltou,cancelada:MARC.cancelada},"compareceu")}
+    const pdM = S.pedidos.find(p=>p.estado==="pendente"&&(p.marcacao_id===m.id||(m.pedido_id&&p.id===m.pedido_id)));
+    modal(`Presença — ${a.nome}`, `<p class="small mute">${diaSem(diaDe(m.inicio))} ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)} · ${m.fisio_id?h(nomeP(m.fisio_id)):"fisioterapeuta por definir"}</p>${radios("estado",{compareceu:MARC.compareceu,atrasado_atendido:MARC.atrasado_atendido,atrasado_nao_atendido:MARC.atrasado_nao_atendido,faltou:MARC.faltou,cancelada:MARC.cancelada},"compareceu")}
+    ${pdM?`<div id="pListaEspera" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--ambbg)"><label style="margin-top:0">Lista de espera</label>${radios("lista",{manter:"Manter na lista de espera (volta à posição de entrada original)",retirar:"Retirar da lista de espera (o pedido fica encerrado)"},"manter")}<label>Motivo <span class="mute small">(se retirar)</span></label><input name="motivo_lista" placeholder="ex.: faltou sem justificação"></div>`:""}
     <p class="small mute">Se foi atendido, abre a seguir o registo da sessão.</p>`, async()=>{ const o=fd(); const est=o.estado||"compareceu";
+      const retirar = pdM && ["faltou","atrasado_nao_atendido"].includes(est) && o.lista==="retirar";
       await run(()=>store.guardarMarcacao({id,estado:est}),`Presença registada: ${MARC[est]}.`);
+      if (retirar){ await run(()=>store.recusarPedido(pdM.id, `${MARC[est]} na marcação de ${fDc(diaDe(m.inicio))} às ${hora(m.inicio)} — retirado da lista de espera pelo fisioterapeuta${o.motivo_lista?": "+o.motivo_lista:""}.`),"Retirado da lista de espera."); return; }
       if (document.getElementById("ov")) return;
       if (["compareceu","atrasado_atendido"].includes(est)){ const ep = S.episodios.find(e=>e.id===m.episodio_id&&e.estado==="ativo") || S.episodios.find(e=>e.atleta_id===m.atleta_id&&e.estado==="ativo");
         if(ep) return formRegisto(ep, m, est);
         const pd = (m.pedido_id&&S.pedidos.find(p=>p.id===m.pedido_id&&p.estado==="pendente")) || S.pedidos.find(p=>p.atleta_id===m.atleta_id&&p.estado==="pendente");
         toast("Primeiro abra o processo clínico; depois registe o atendimento no processo."); return pd ? abrirAcao("aceitar", pd.id) : (sel.atleta=m.atleta_id, abrirAcao("abrir-ep", m.atleta_id)); }
-      if (est==="faltou") toast("Falta registada. O atleta continua na lista e volta a ser proposto — não há alta automática."); },"Registar"); }
+      if (pdM && ["faltou","atrasado_nao_atendido"].includes(est)) toast(`${MARC[est]}: o atleta voltou à lista de espera na posição original.`);
+      else if (est==="faltou") toast("Falta registada. O atleta continua em acompanhamento — não há alta automática."); },"Registar");
+    const pl=document.getElementById("pListaEspera"); if(pl){ const upd=()=>{ const v=document.querySelector('#mf [name=estado]:checked')?.value; pl.style.display=["faltou","atrasado_nao_atendido"].includes(v)?"":"none"; }; document.querySelectorAll('#mf [name=estado]').forEach(x=>x.addEventListener("change",upd)); upd(); }
+    return; }
   if (act==="seguro"){ const e = S.episodios.find(x=>x.id===id) || S.estado.find(x=>x.episodio_id===id); const a=A(e.atleta_id);
     return modal(`Seguro desportivo — ${a.nome}`, `<label>Estado da participação</label>${radios("seguro_estado",SEG,e.seguro_estado||"nao_ativado")}
     <div class="f2"><div><label>Data da participação</label><input type="date" name="seguro_data" value="${h(e.seguro_data||"")}"></div><div><label>N.º de processo/sinistro</label><input name="seguro_processo" value="${h(e.seguro_processo||"")}"></div></div>
