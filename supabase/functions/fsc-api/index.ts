@@ -4,6 +4,7 @@
 // Autenticação: cabeçalho  x-api-key: <FSC_API_KEY>
 //
 // POST /fsc-api/atletas        FSC Digital → FSC Fisio: plantel, contactos e responsável (só preenche campos vazios)
+// POST /fsc-api/pedidos        FSC Digital → FSC Fisio: pedido de fisioterapia; devolve o link do formulário (48 h)
 // GET  /fsc-api/estado         FSC Fisio → FSC Digital: estado genérico (sem dados clínicos) no formato da FSC Digital
 // GET  /fsc-api/disponibilidade  (antigo; mantido por compatibilidade)
 
@@ -15,6 +16,7 @@ const db = createClient(
   { auth: { persistSession: false }, db: { schema: "fisio" } },
 );
 const API_KEY = Deno.env.get("FSC_API_KEY") ?? "";
+const FORM_URL = Deno.env.get("FISIO_FORM_URL") ?? "https://fayalsportclub.github.io/transportes/fisio/formulario.html";
 const MODALIDADES = ["futebol", "basquetebol", "voleibol"];
 
 const json = (body: unknown, status = 200) =>
@@ -150,6 +152,49 @@ Deno.serve(async (req) => {
     const conta = (r: string) => resultados.filter((x: any) => x.resultado === r).length;
     return json({ criados: conta("criado"), ligados: conta("ligado"), atualizados: conta("atualizado"),
       duvidosos: conta("duvidoso"), erros: conta("erro"), resultados });
+  }
+
+  if (req.method === "POST" && rota === "/pedidos") {
+    let b: any;
+    try { b = await req.json(); } catch { return json({ erro: "JSON inválido" }, 400); }
+    const id = String(b?.jogadorId ?? b?.atleta?.jogadorId ?? "");
+    const quem = [b?.pedidoPor?.nome, b?.pedidoPor?.funcao].filter(Boolean).join(" — ");
+    if (!id) return json({ erro: "Falta jogadorId" }, 400);
+    if (!quem) return json({ erro: "Falta pedidoPor (nome e função de quem pede)" }, 400);
+    // Se vierem os dados do atleta, sincroniza primeiro (cria ou liga)
+    if (b.atleta) {
+      const r: any = await sincronizar({ ...b.atleta, jogadorId: id });
+      if (r.resultado === "duvidoso" || r.resultado === "erro") return json({ erro: "Não foi possível identificar o atleta", detalhe: r.erro }, 409);
+    }
+    const { data: at } = await db.from("atletas").select("id, nome, ativo").eq("fsc_digital_id", id).maybeSingle();
+    if (!at) return json({ erro: "Atleta ainda não sincronizado: enviar os dados em 'atleta' ou chamar antes POST /atletas" }, 404);
+
+    const expira = new Date(Date.now() + 48 * 3600e3).toISOString();
+    const token = crypto.randomUUID();
+    const { data: pend } = await db.from("pedidos").select("id, form_preenchido_em, marcacao_id")
+      .eq("atleta_id", at.id).eq("estado", "pendente").order("criado_em").limit(1);
+    const p0 = pend?.[0];
+    if (p0 && p0.form_preenchido_em) {
+      return json({ erro: "Já existe um pedido deste atleta em análise no gabinete", pedidoId: p0.id,
+        estado: p0.marcacao_id ? "AGENDADO" : "EM_ANALISE" }, 409);
+    }
+    let pedidoId: string, reutilizado = false;
+    if (p0) {                                            // pedido pendente ainda por preencher: renova o link
+      const { error } = await db.from("pedidos").update({ form_token: token, form_expira: expira, form_enviado_em: new Date().toISOString() }).eq("id", p0.id);
+      if (error) return json({ erro: error.message }, 500);
+      pedidoId = p0.id; reutilizado = true;
+    } else {
+      const { data, error } = await db.from("pedidos").insert({
+        atleta_id: at.id, origem: "fsc_digital", pedido_externo_por: quem.slice(0, 160),
+        localizacao: String(b.descricao ?? "").trim().slice(0, 200) || "Por descrever (pedido da FSC Digital)",
+        pedido_celere: !!b.necessidadeCompetitiva, proximo_compromisso: b.proximoCompromisso ? String(b.proximoCompromisso).slice(0, 200) : null,
+        observacoes: `Pedido feito na FSC Digital por ${quem}.`,
+        form_token: token, form_expira: expira, form_enviado_em: new Date().toISOString(),
+      }).select("id").single();
+      if (error) return json({ erro: error.message }, 500);
+      pedidoId = data.id;
+    }
+    return json({ pedidoId, reutilizado, url: `${FORM_URL}?t=${token}`, expira }, reutilizado ? 200 : 201);
   }
 
   if (req.method === "GET" && rota === "/estado") {

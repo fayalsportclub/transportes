@@ -54,6 +54,10 @@ async function iniciar(){
   const exp = new Date(data.expira);
   const REG = ["Cabeça/face","Pescoço/coluna cervical","Ombro","Braço","Cotovelo","Antebraço","Punho","Mão/dedos","Tórax","Coluna torácica","Coluna lombar/sacro","Abdómen","Anca/virilha","Coxa","Joelho","Perna","Tornozelo","Pé","Várias/não especificada"];
   const INF = ["Anca/virilha","Coxa","Joelho","Perna","Tornozelo","Pé"];
+  const F = data.faltam || [], ee = data.menor !== false;   // EE só para menores (ou idade desconhecida)
+  const CT = [["telefone","Telemóvel do atleta","tel"],["email","Email do atleta","email"]].concat(ee?[["ee_nome","Nome do encarregado de educação","text"],["ee_parentesco","Parentesco (ex.: mãe, pai)","text"],["ee_telefone","Telemóvel do encarregado de educação","tel"],["ee_email","Email do encarregado de educação","email"]]:[]).filter(([k])=>F.includes(k));
+  const semTel = F.includes("telefone") && F.includes("ee_telefone");
+  const ctHtml = CT.length ? `<h2 style="margin:22px 0 4px;font-size:18px">Dados para contacto</h2><p class="small mute" style="margin:0 0 6px">Faltam na ficha do atleta. Servem só para o gabinete marcar e avisar das sessões.${semTel?" Indique pelo menos um telemóvel.":""}</p>${CT.map(([k,l,t])=>`<label>${h(l)}${data.menor&&k==="ee_telefone"?" *":""}</label><input name="ct_${k}" type="${t}" ${t==="tel"?'inputmode="tel" autocomplete="tel"':t==="email"?'autocomplete="email"':""}>`).join("")}` : "";
   const regIni = REG.find(r=>data.localizacao&&data.localizacao.toLowerCase().startsWith(r.toLowerCase().split("/")[0])) || "";
   app.innerHTML = `<h1>Pedido de fisioterapia</h1><p class="mute">Formulário de <b>${h(data.atleta)}</b>. Preencha com o máximo de detalhe; só pode ser enviado uma vez. Disponível até ${exp.toLocaleDateString("pt-PT")} às ${exp.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})}.</p>
   <form id="f" class="card" novalidate>
@@ -73,6 +77,7 @@ async function iniciar(){
     <label>Já foi visto por um médico ou fez algum tratamento?</label>${radios("avaliado_antes",{false:"Não",true:"Sim"})}
     <input name="tratamento_previo" placeholder="Se sim: qual e onde" style="margin-top:6px">
     <label>Mais alguma coisa que devamos saber?</label><textarea name="observacoes"></textarea>
+    ${ctHtml}
     <p class="small" style="background:#fdecea;border-radius:8px;padding:8px 10px">⚠️ Se a lesão for grave (deformidade, perda de sensibilidade, dor muito forte, pancada na cabeça com sintomas), não espere pela fisioterapia: procure assistência médica (urgência ou 112).</p>
     <button>Enviar ao gabinete de fisioterapia</button><p id="e" class="err"></p>
     <p class="small mute">Os dados são tratados apenas pelo gabinete de fisioterapia do Fayal Sport Club.</p>
@@ -81,7 +86,12 @@ async function iniciar(){
   document.getElementById("f").addEventListener("submit", async ev => { ev.preventDefault(); const b=ev.target.querySelector("button"); const f=new FormData(ev.target); const d={};
     for (const [k,v] of f) d[k]=String(v).trim();
     const falta=[["regiao","onde dói"],["lado","o lado"],["data_inicio","desde quando"],["capacidade","se consegue treinar"],["evolucao","como está a evoluir"]].filter(([k])=>!d[k]).map(x=>x[1]);
-    if (falta.length) return document.getElementById("e").textContent="Falta indicar: "+falta.join(", ")+".";
+    const c={}; for (const k of Object.keys(d)) if (k.startsWith("ct_")){ if(d[k]) c[k.slice(3)]=d[k]; delete d[k]; }
+    if (data.menor && F.includes("ee_telefone") && !c.ee_telefone) falta.push("o telemóvel do encarregado de educação");
+    else if (semTel && !c.telefone && !c.ee_telefone) falta.push("um telemóvel para contacto");
+    for (const k of ["telefone","ee_telefone"]) if (c[k] && c[k].replace(/\D/g,"").length < 9) falta.push("um telemóvel válido");
+    if (Object.keys(c).length) d.contactos = c;
+    if (falta.length) return document.getElementById("e").textContent="Falta indicar: "+[...new Set(falta)].join(", ")+".";
     if (!INF.includes(d.regiao)) delete d.apoio_dificuldade;
     d.localizacao = d.regiao + (["esquerdo","direito"].includes(d.lado) ? " "+d.lado : d.lado==="bilateral" ? " (ambos os lados)" : "");
     b.disabled=true; b.textContent="A enviar…";

@@ -64,7 +64,42 @@ Também pode ser enviado em lote (até 500 por pedido), por exemplo uma vez por 
 
 ---
 
-## 2. FSC Fisio → FSC Digital: `GET /estado`
+## 2. Botão «Pedir fisioterapia» na FSC Digital: `POST /pedidos`
+
+Colocar um botão «Pedir fisioterapia» na ficha do jogador e no plantel. Ao carregar, **o servidor** da FSC Digital
+chama este endpoint e abre (ou envia por WhatsApp/email ao atleta ou encarregado) o `url` devolvido.
+
+```json
+{
+  "jogadorId": "abc123",
+  "pedidoPor": { "nome": "Nome do treinador", "funcao": "Treinador Principal — Juvenis" },
+  "descricao": "Queixa no joelho direito após o treino",
+  "necessidadeCompetitiva": false,
+  "proximoCompromisso": "Jogo sábado 15h",
+  "atleta": { "...": "opcional — mesmos campos de POST /atletas; se vier, o atleta é sincronizado antes" }
+}
+```
+
+| Campo | Obrig. | Notas |
+|---|---|---|
+| `jogadorId` | sim | o atleta tem de estar sincronizado, ou enviar os dados em `atleta` |
+| `pedidoPor.nome`, `pedidoPor.funcao` | sim | fica registado no pedido |
+| `descricao` | não | uma linha; o detalhe é dado pelo atleta no formulário |
+| `necessidadeCompetitiva`, `proximoCompromisso` | não | só informativos — **não** definem prioridade (é dada na triagem) |
+
+**Resposta `201`** (pedido novo) ou **`200`** (já havia um pedido por preencher — o link é renovado):
+```json
+{ "pedidoId": "…", "reutilizado": false, "url": "https://…/fisio/formulario.html?t=…", "expira": "2026-12-04T13:00:00Z" }
+```
+- O link é **de uso único e válido 48 h**. O formulário pede a descrição da queixa e **só os contactos que faltam**
+  na ficha (telemóvel/email do atleta e, se for menor, do encarregado de educação). Nunca mostra contactos já guardados.
+- **`409`** — já existe um pedido deste atleta em análise ou agendado (`estado`: `EM_ANALISE` / `AGENDADO`): mostrar
+  essa informação em vez de criar outro.
+- **`404`** — atleta ainda não sincronizado.
+
+---
+
+## 3. FSC Fisio → FSC Digital: `GET /estado`
 
 Consultar periodicamente (por exemplo de 15 em 15 minutos) ou ao abrir o plantel / a folha de presenças.
 Parâmetros opcionais: `jogadorId` (um só atleta) e `desde` (data a partir da qual incluir altas; por defeito 30 dias).
@@ -108,7 +143,7 @@ Atletas que não aparecem na lista não têm nada ativo na fisioterapia → `APT
 
 ---
 
-## 3. Segurança e RGPD
+## 4. Segurança e RGPD
 - Mesmo responsável pelo tratamento (Fayal Sport Club) e finalidade compatível (acompanhamento desportivo).
 - A FSC Digital só recebe o estado genérico; nenhum dado clínico sai da FSC Fisio.
 - A chave pode ser revogada a qualquer momento pelo clube.
