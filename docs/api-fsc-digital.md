@@ -87,14 +87,19 @@ chama este endpoint e abre (ou envia por WhatsApp/email ao atleta ou encarregado
 | `descricao` | não | uma linha; o detalhe é dado pelo atleta no formulário |
 | `necessidadeCompetitiva`, `proximoCompromisso` | não | só informativos — **não** definem prioridade (é dada na triagem) |
 
-**Resposta `201`** (pedido novo) ou **`200`** (já havia um pedido por preencher — o link é renovado):
+**Resposta `201`** (pedido novo):
 ```json
 { "pedidoId": "…", "reutilizado": false, "url": "https://…/fisio/formulario.html?t=…", "expira": "2026-12-04T13:00:00Z" }
 ```
 - O link é **de uso único e válido 48 h**. O formulário pede a descrição da queixa e **só os contactos que faltam**
   na ficha (telemóvel/email do atleta e, se for menor, do encarregado de educação). Nunca mostra contactos já guardados.
-- **`409`** — já existe um pedido deste atleta em análise ou agendado (`estado`: `EM_ANALISE` / `AGENDADO`): mostrar
-  essa informação em vez de criar outro.
+- **`409` — não cria pedido** quando o atleta já está no gabinete. A FSC Digital deve mostrar a mensagem `erro`:
+  - `estado: "EM_TRATAMENTO"` — «O atleta já está em tratamento no gabinete de fisioterapia.»
+  - `estado: "AGUARDA_AVALIACAO"` — «O atleta já aguarda avaliação…»
+  - `estado: "AGENDADO"` — «O atleta já tem avaliação marcada (dd/mm hh:mm).»
+  Nos dois últimos casos fica registada uma **insistência** no pedido existente (`insistenciaRegistada: true`,
+  `insistencias` = total), visível ao fisioterapeuta. Se o formulário desse pedido ainda não tiver sido preenchido,
+  a resposta traz também um `url` novo (48 h) para o completar.
 - **`404`** — atleta ainda não sincronizado.
 
 ---

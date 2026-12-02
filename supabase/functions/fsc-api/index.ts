@@ -171,30 +171,44 @@ Deno.serve(async (req) => {
 
     const expira = new Date(Date.now() + 48 * 3600e3).toISOString();
     const token = crypto.randomUUID();
-    const { data: pend } = await db.from("pedidos").select("id, form_preenchido_em, marcacao_id")
+    const agora = new Date().toISOString();
+
+    // Já em tratamento no gabinete → não cria pedido
+    const { data: ep } = await db.from("episodios").select("id").eq("atleta_id", at.id).eq("estado", "ativo").limit(1);
+    if (ep?.length) return json({ erro: "O atleta já está em tratamento no gabinete de fisioterapia.", estado: "EM_TRATAMENTO" }, 409);
+
+    // Já tem pedido em espera ou agendado → não cria; regista uma insistência no pedido existente
+    const { data: pend } = await db.from("pedidos")
+      .select("id, form_preenchido_em, form_expira, marcacao_id, insistencias, marcacoes:marcacao_id(inicio)")
       .eq("atleta_id", at.id).eq("estado", "pendente").order("criado_em").limit(1);
-    const p0 = pend?.[0];
-    if (p0 && p0.form_preenchido_em) {
-      return json({ erro: "Já existe um pedido deste atleta em análise no gabinete", pedidoId: p0.id,
-        estado: p0.marcacao_id ? "AGENDADO" : "EM_ANALISE" }, 409);
-    }
-    let pedidoId: string, reutilizado = false;
-    if (p0) {                                            // pedido pendente ainda por preencher: renova o link
-      const { error } = await db.from("pedidos").update({ form_token: token, form_expira: expira, form_enviado_em: new Date().toISOString() }).eq("id", p0.id);
+    const p0: any = pend?.[0];
+    if (p0) {
+      const upd: Record<string, unknown> = { insistencias: (p0.insistencias ?? 0) + 1, ultima_insistencia_em: agora, ultima_insistencia_por: quem.slice(0, 160) };
+      let url: string | null = null;
+      if (!p0.form_preenchido_em) {                     // formulário ainda por preencher: renova o link
+        Object.assign(upd, { form_token: token, form_expira: expira, form_enviado_em: agora }); url = `${FORM_URL}?t=${token}`;
+      }
+      const { error } = await db.from("pedidos").update(upd).eq("id", p0.id);
       if (error) return json({ erro: error.message }, 500);
-      pedidoId = p0.id; reutilizado = true;
-    } else {
-      const { data, error } = await db.from("pedidos").insert({
-        atleta_id: at.id, origem: "fsc_digital", pedido_externo_por: quem.slice(0, 160),
-        localizacao: String(b.descricao ?? "").trim().slice(0, 200) || "Por descrever (pedido da FSC Digital)",
-        pedido_celere: !!b.necessidadeCompetitiva, proximo_compromisso: b.proximoCompromisso ? String(b.proximoCompromisso).slice(0, 200) : null,
-        observacoes: `Pedido feito na FSC Digital por ${quem}.`,
-        form_token: token, form_expira: expira, form_enviado_em: new Date().toISOString(),
-      }).select("id").single();
-      if (error) return json({ erro: error.message }, 500);
-      pedidoId = data.id;
+      const ini = p0.marcacoes?.inicio ? new Date(p0.marcacoes.inicio) : null;
+      const quando = ini ? ini.toLocaleString("pt-PT", { timeZone: "Atlantic/Azores", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+      return json({
+        erro: ini ? `O atleta já tem avaliação marcada (${quando}).` : "O atleta já aguarda avaliação no gabinete de fisioterapia.",
+        estado: ini ? "AGENDADO" : "AGUARDA_AVALIACAO", pedidoId: p0.id, insistenciaRegistada: true,
+        insistencias: upd.insistencias, ...(url ? { url, expira } : {}),
+      }, 409);
     }
-    return json({ pedidoId, reutilizado, url: `${FORM_URL}?t=${token}`, expira }, reutilizado ? 200 : 201);
+
+    const { data, error } = await db.from("pedidos").insert({
+      atleta_id: at.id, origem: "fsc_digital", pedido_externo_por: quem.slice(0, 160),
+      localizacao: String(b.descricao ?? "").trim().slice(0, 200) || "Por descrever (pedido da FSC Digital)",
+      pedido_celere: !!b.necessidadeCompetitiva, proximo_compromisso: b.proximoCompromisso ? String(b.proximoCompromisso).slice(0, 200) : null,
+      observacoes: `Pedido feito na FSC Digital por ${quem}.`,
+      form_token: token, form_expira: expira, form_enviado_em: agora,
+    }).select("id").single();
+    if (error) return json({ erro: error.message }, 500);
+    const pedidoId = data.id, reutilizado = false;
+    return json({ pedidoId, reutilizado, url: `${FORM_URL}?t=${token}`, expira }, 201);
   }
 
   if (req.method === "GET" && rota === "/estado") {
