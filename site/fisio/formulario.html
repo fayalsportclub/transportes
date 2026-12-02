@@ -56,8 +56,7 @@ async function iniciar(){
   const INF = ["Anca/virilha","Coxa","Joelho","Perna","Tornozelo","Pé"];
   const F = data.faltam || [], ee = data.menor !== false;   // EE só para menores (ou idade desconhecida)
   const CT = [["telefone","Telemóvel do atleta","tel"],["email","Email do atleta","email"]].concat(ee?[["ee_nome","Nome do encarregado de educação","text"],["ee_parentesco","Parentesco (ex.: mãe, pai)","text"],["ee_telefone","Telemóvel do encarregado de educação","tel"],["ee_email","Email do encarregado de educação","email"]]:[]).filter(([k])=>F.includes(k));
-  const semTel = F.includes("telefone") && F.includes("ee_telefone");
-  const ctHtml = CT.length ? `<h2 style="margin:22px 0 4px;font-size:18px">Dados para contacto</h2><p class="small mute" style="margin:0 0 6px">Faltam na ficha do atleta. Servem só para o gabinete marcar e avisar das sessões.${semTel?" Indique pelo menos um telemóvel.":""}</p>${CT.map(([k,l,t])=>`<label>${h(l)}${data.menor&&k==="ee_telefone"?" *":""}</label><input name="ct_${k}" type="${t}" ${t==="tel"?'inputmode="tel" autocomplete="tel"':t==="email"?'autocomplete="email"':""}>`).join("")}` : "";
+  const ctHtml = CT.length ? `<h2 style="margin:22px 0 4px;font-size:18px">Dados para contacto</h2><p class="small mute" style="margin:0 0 6px">Faltam na ficha do atleta. Opcional — preencha só o que souber. Servem apenas para o gabinete marcar e avisar das sessões.</p>${CT.map(([k,l,t])=>`<label>${h(l)}</label><input name="ct_${k}" type="${t}" ${t==="tel"?'inputmode="tel" autocomplete="tel"':t==="email"?'autocomplete="email"':""}>`).join("")}` : "";
   const regIni = REG.find(r=>data.localizacao&&data.localizacao.toLowerCase().startsWith(r.toLowerCase().split("/")[0])) || "";
   app.innerHTML = `<h1>Pedido de fisioterapia</h1><p class="mute">Formulário de <b>${h(data.atleta)}</b>. Preencha com o máximo de detalhe; só pode ser enviado uma vez. Disponível até ${exp.toLocaleDateString("pt-PT")} às ${exp.toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit"})}.</p>
   <form id="f" class="card" novalidate>
@@ -87,9 +86,6 @@ async function iniciar(){
     for (const [k,v] of f) d[k]=String(v).trim();
     const falta=[["regiao","onde dói"],["lado","o lado"],["data_inicio","desde quando"],["capacidade","se consegue treinar"],["evolucao","como está a evoluir"]].filter(([k])=>!d[k]).map(x=>x[1]);
     const c={}; for (const k of Object.keys(d)) if (k.startsWith("ct_")){ if(d[k]) c[k.slice(3)]=d[k]; delete d[k]; }
-    if (data.menor && F.includes("ee_telefone") && !c.ee_telefone) falta.push("o telemóvel do encarregado de educação");
-    else if (semTel && !c.telefone && !c.ee_telefone) falta.push("um telemóvel para contacto");
-    for (const k of ["telefone","ee_telefone"]) if (c[k] && c[k].replace(/\D/g,"").length < 9) falta.push("um telemóvel válido");
     if (Object.keys(c).length) d.contactos = c;
     if (falta.length) return document.getElementById("e").textContent="Falta indicar: "+[...new Set(falta)].join(", ")+".";
     if (!INF.includes(d.regiao)) delete d.apoio_dificuldade;

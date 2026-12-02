@@ -91,8 +91,9 @@ chama este endpoint e abre (ou envia por WhatsApp/email ao atleta ou encarregado
 ```json
 { "pedidoId": "…", "reutilizado": false, "url": "https://…/fisio/formulario.html?t=…", "expira": "2026-12-04T13:00:00Z" }
 ```
-- O link é **de uso único e válido 48 h**. O formulário pede a descrição da queixa e **só os contactos que faltam**
-  na ficha (telemóvel/email do atleta e, se for menor, do encarregado de educação). Nunca mostra contactos já guardados.
+- O link é **de uso único e válido 48 h**. O formulário pede a descrição da queixa e, **opcionalmente**, os contactos que faltam
+  na ficha (telemóvel/email do atleta e, se for menor, do encarregado de educação). Nenhum contacto é obrigatório:
+  o pedido segue normalmente sem eles. Nunca mostra contactos já guardados.
 - **`409` — não cria pedido** quando o atleta já está no gabinete. A FSC Digital deve mostrar a mensagem `erro`:
   - `estado: "EM_TRATAMENTO"` — «O atleta já está em tratamento no gabinete de fisioterapia.»
   - `estado: "AGUARDA_AVALIACAO"` — «O atleta já aguarda avaliação…»
