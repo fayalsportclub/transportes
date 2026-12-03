@@ -90,6 +90,7 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 .soap{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 6px;font-size:14px;margin-top:4px}.soap b{color:var(--fsc)}
 .day{font:700 17px "Barlow Semi Condensed",Barlow,sans-serif;margin:14px 0 6px;color:var(--fsc)}
 .ap{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.apc{grid-template-columns:minmax(0,1fr);gap:6px}.apc>.row{justify-content:flex-start}.apc>.row:empty{display:none}
 .ap time{font:700 18px "Barlow Semi Condensed",Barlow,sans-serif}
 .ap.cancelada,.ap.faltou{opacity:.55}
 .empty{color:var(--mute);padding:16px 0;text-align:center}
@@ -716,7 +717,7 @@ V.painel = () => {
     </div></div><div class="card"><h3>Atletas em tratamento</h3>${lista}</div>`;
 };
 function cartaoPedidoCurto(p){ const a=A(p.atleta_id); const FE=filaEspera();
-  return `<div class="ap" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small">${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</span></div>
+  return `<div class="ap apc"><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small">${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</span></div>
   <div class="row">${chipAlerta(p)}${posChip(FE,p)}${chipAgendado(p)}${p.origem==="fsc_digital"?chip("",`FSC Digital${p.pedido_externo_por?" · "+p.pedido_externo_por:""}`):""}${p.origem==="fsc_digital"&&!p.form_preenchido_em?chip("pendente","Formulário por preencher"):""}${p.insistencias?`<span class="chip pendente" title="Última: ${h(fD((p.ultima_insistencia_em||"").slice(0,10)))}${p.ultima_insistencia_por?" — "+h(p.ultima_insistencia_por):""}">Insistência${p.insistencias>1?" ×"+p.insistencias:""} · ${h(fD((p.ultima_insistencia_em||"").slice(0,10)))}${p.ultima_insistencia_por?" · "+h(p.ultima_insistencia_por.split(" — ")[0]):""}</span>`:""}${p.prioridade==="urgente"?chip("urgente","Prioritário"):""}${p.pedido_celere?chip("","Necessidade competitiva"):""}${clin()?(p.triagem?chip("f-tratamento",TRI[p.triagem]):`<button class="btn s p" data-act="triar" data-id="${h(p.id)}">Triar</button>`):chip("pendente",p.triagem?TRI_DIR[p.triagem]:"Por triar")}</div></div>`; }
 function linhaMarc(m){ const a=A(m.atleta_id); const meu = m.fisio_id===S.me.id || S.me.papel==="admin" || (!m.fisio_id && clin());
   return `<div class="ap ${h(m.estado)}" ${m.proposta?'style="border-style:dashed;opacity:.85"':""}><time>${hora(m.inicio)}</time><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span>${m.proposta?" "+chip("upd","Proposta"):""} <span class="mute small">${h(m.duracao_min)} min</span><br><span class="small mute">${m.fisio_id?h(nomeP(m.fisio_id)):"Fisioterapeuta por definir"}${m.local?" · "+h(m.local):""}${m.notas?" · "+h(m.notas):""}</span></div>
