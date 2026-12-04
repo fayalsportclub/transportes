@@ -19,8 +19,8 @@ const API_KEY = Deno.env.get("FSC_API_KEY") ?? "";
 const FORM_URL = Deno.env.get("FISIO_FORM_URL") ?? "https://fayalsportclub.github.io/transportes/fisio/formulario.html";
 const MODALIDADES = ["futebol", "basquetebol", "voleibol"];
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
+const json = (body: any, status = 200) =>
+  new Response(JSON.stringify(body && typeof body === "object" && !Array.isArray(body) && body.erro && !body.mensagem ? { mensagem: body.erro, ...body } : body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
 
 function seguro(a: string, b: string) {
   if (!a || a.length !== b.length) return false;
@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
 
     // Já em tratamento no gabinete → não cria pedido
     const { data: ep } = await db.from("episodios").select("id").eq("atleta_id", at.id).eq("estado", "ativo").limit(1);
-    if (ep?.length) return json({ erro: "O atleta já está em tratamento no gabinete de fisioterapia.", estado: "EM_TRATAMENTO" }, 409);
+    if (ep?.length) return json({ criado: false, mensagem: "O atleta já está em tratamento no gabinete de fisioterapia.", erro: "O atleta já está em tratamento no gabinete de fisioterapia.", estado: "EM_TRATAMENTO" }, 409);
 
     // Já tem pedido em espera ou agendado → não cria; regista uma insistência no pedido existente
     const { data: pend } = await db.from("pedidos")
@@ -192,7 +192,8 @@ Deno.serve(async (req) => {
       if (error) return json({ erro: error.message }, 500);
       const ini = p0.marcacoes?.inicio ? new Date(p0.marcacoes.inicio) : null;
       const quando = ini ? ini.toLocaleString("pt-PT", { timeZone: "Atlantic/Azores", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-      return json({
+      const msg = ini ? `O atleta já tem avaliação marcada (${quando}).` : "O atleta já aguarda avaliação no gabinete de fisioterapia.";
+      return json({ criado: false, mensagem: msg,
         erro: ini ? `O atleta já tem avaliação marcada (${quando}).` : "O atleta já aguarda avaliação no gabinete de fisioterapia.",
         estado: ini ? "AGENDADO" : "AGUARDA_AVALIACAO", pedidoId: p0.id, insistenciaRegistada: true,
         insistencias: upd.insistencias, ...(url ? { url, expira } : {}),
@@ -208,7 +209,7 @@ Deno.serve(async (req) => {
     }).select("id").single();
     if (error) return json({ erro: error.message }, 500);
     const pedidoId = data.id, reutilizado = false;
-    return json({ pedidoId, reutilizado, url: `${FORM_URL}?t=${token}`, expira }, 201);
+    return json({ criado: true, mensagem: "Pedido enviado ao gabinete de fisioterapia.", pedidoId, reutilizado, url: `${FORM_URL}?t=${token}`, expira }, 201);
   }
 
   if (req.method === "GET" && rota === "/estado") {
