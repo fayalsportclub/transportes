@@ -12,10 +12,13 @@ clínicas ou dados de seguro).
 
 ---
 
-## 1. FSC Digital → FSC Fisio: `POST /atletas`
+## 1. FSC Digital → FSC Fisio: `POST /atletas` (validação)
 
-Enviar quando um jogador é criado, alterado, entra/sai de um plantel ou muda um responsável.
-Também pode ser enviado em lote (até 500 por pedido), por exemplo uma vez por noite.
+**Não importa plantéis.** Serve só para **validar e ligar** os atletas que já existem na FSC Fisio ao `jogadorId`
+da FSC Digital. Os jogadores que não existem na FSC Fisio são ignorados (contam em `naoExistem`).
+Enviar a lista dos jogadores ativos (pode ser o plantel todo: só os que existem na FSC Fisio são ligados),
+uma vez para fazer a ligação inicial e depois quando um jogador é alterado. Os atletas novos na FSC Fisio são
+criados apenas quando há um pedido de fisioterapia (`POST /pedidos` com os dados em `atleta`).
 
 ```json
 [
@@ -58,7 +61,7 @@ Também pode ser enviado em lote (até 500 por pedido), por exemplo uma vez por 
 
 **Resposta**
 ```json
-{ "criados": 3, "ligados": 120, "atualizados": 55, "duvidosos": 2, "erros": 0,
+{ "ligados": 30, "atualizados": 4, "naoExistem": 150, "duvidosos": 1, "erros": 0,
   "resultados": [ { "jogadorId": "abc123", "resultado": "ligado", "divergencias": ["ee_telefone"] } ] }
 ```
 

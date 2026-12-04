@@ -3,7 +3,7 @@
 //
 // Autenticação: cabeçalho  x-api-key: <FSC_API_KEY>
 //
-// POST /fsc-api/atletas        FSC Digital → FSC Fisio: plantel, contactos e responsável (só preenche campos vazios)
+// POST /fsc-api/atletas        FSC Digital → FSC Fisio: validação — liga os atletas que JÁ existem na FSC Fisio (não importa os outros)
 // POST /fsc-api/pedidos        FSC Digital → FSC Fisio: pedido de fisioterapia; devolve o link do formulário (48 h)
 // GET  /fsc-api/estado         FSC Fisio → FSC Digital: estado genérico (sem dados clínicos) no formato da FSC Digital
 // GET  /fsc-api/disponibilidade  (antigo; mantido por compatibilidade)
@@ -47,7 +47,7 @@ function escalaoDe(equipaId?: string): { modalidade?: string; escalao?: string }
 }
 const PE: Record<string, string> = { DIREITO: "direito", ESQUERDO: "esquerdo", AMBOS: "ambos", direito: "direito", esquerdo: "esquerdo", ambos: "ambos" };
 
-async function sincronizar(a: any) {
+async function sincronizar(a: any, criar = false) {
   const id = String(a.jogadorId ?? a.fsc_digital_id ?? "");
   const nome = String(a.nome ?? "").trim().replace(/\s+/g, " ");
   const nasc = a.dataNascimento ?? a.data_nascimento ?? null;
@@ -79,6 +79,7 @@ async function sincronizar(a: any) {
     ee_nome: ee?.nome ?? null, ee_parentesco: ee?.parentesco ?? null, ee_telefone: ee?.telefone ?? null, ee_email: ee?.email ?? null,
   };
 
+  if (!at && !criar) return { jogadorId: id, resultado: "nao_existe" };   // validação: não importa atletas novos
   if (!at) {
     const novo = { fsc_digital_id: id, nome, ...vindos, modalidade: modalidade ?? null, escalao: escalao ?? "Por confirmar",
       ativo: a.ativo ?? true, sincronizado_fsc_em: new Date().toISOString() };
@@ -150,8 +151,9 @@ Deno.serve(async (req) => {
     const resultados = [];
     for (const a of lista) resultados.push(await sincronizar(a));
     const conta = (r: string) => resultados.filter((x: any) => x.resultado === r).length;
-    return json({ criados: conta("criado"), ligados: conta("ligado"), atualizados: conta("atualizado"),
-      duvidosos: conta("duvidoso"), erros: conta("erro"), resultados });
+    return json({ ligados: conta("ligado"), atualizados: conta("atualizado"), naoExistem: conta("nao_existe"),
+      duvidosos: conta("duvidoso"), erros: conta("erro"),
+      resultados: resultados.filter((x: any) => x.resultado !== "nao_existe") });
   }
 
   if (req.method === "POST" && rota === "/pedidos") {
@@ -163,7 +165,7 @@ Deno.serve(async (req) => {
     if (!quem) return json({ erro: "Falta pedidoPor (nome e função de quem pede)" }, 400);
     // Se vierem os dados do atleta, sincroniza primeiro (cria ou liga)
     if (b.atleta) {
-      const r: any = await sincronizar({ ...b.atleta, jogadorId: id });
+      const r: any = await sincronizar({ ...b.atleta, jogadorId: id }, true);
       if (r.resultado === "duvidoso" || r.resultado === "erro") return json({ erro: "Não foi possível identificar o atleta", detalhe: r.erro }, 409);
     }
     const { data: at } = await db.from("atletas").select("id, nome, ativo").eq("fsc_digital_id", id).maybeSingle();
