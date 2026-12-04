@@ -1,0 +1,43 @@
+name: Diagnóstico da API FSC Digital
+
+# Só leitura. Só imprime contagens, códigos HTTP e caminhos — nunca nomes nem dados (os registos são públicos).
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diagnostico-api.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostico:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamadas à API e estado da ligação
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -u
+          API="https://api.supabase.com/v1/projects/$REF"
+          H="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          q(){ curl -s -X POST "$API/database/query/read-only" -H "$H" -H "Content-Type: application/json" -d "$(jq -n --arg q "$1" '{query:$q}')"; }
+          echo "== Atletas e ligação à FSC Digital =="
+          q "select count(*) total, count(fsc_digital_id) com_codigo, count(sincronizado_fsc_em) sincronizados, max(sincronizado_fsc_em) ultima_sinc, count(divergencias_fsc) com_divergencias from fisio.atletas" | jq -c .
+          q "select count(*) episodios_ativos, count(a.fsc_digital_id) ativos_com_codigo from fisio.episodios e join fisio.atletas a on a.id=e.atleta_id where e.estado='ativo'" | jq -c .
+          q "select count(*) pedidos_pendentes, count(a.fsc_digital_id) com_codigo, count(*) filter (where p.origem='fsc_digital') vindos_fsc_digital from fisio.pedidos p join fisio.atletas a on a.id=p.atleta_id where p.estado='pendente'" | jq -c .
+          echo "== Funções publicadas =="
+          curl -s -H "$H" "$API/functions" | jq -c '[.[]|{slug,status,version,verify_jwt,updated_at}]'
+          echo "== Segredos (só nomes) =="
+          curl -s -H "$H" "$API/secrets" | jq -c '[.[].name]'
+          FIM=$(date -u +%Y-%m-%dT%H:%M:%SZ); INI=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          echo "== Últimas chamadas à fsc-api (3 dias) =="
+          SQL="select timestamp, request.method as metodo, request.url as url, response.status_code as codigo from function_edge_logs cross join unnest(metadata) as m cross join unnest(m.response) as response cross join unnest(m.request) as request where request.url like '%fsc-api%' order by timestamp desc limit 60"
+          curl -s -G -H "$H" "$API/analytics/endpoints/logs.all" --data-urlencode "sql=$SQL" --data-urlencode "iso_timestamp_start=$INI" --data-urlencode "iso_timestamp_end=$FIM" > /tmp/l.json
+          jq -r '(.result // [])[] | "\(.timestamp/1000000|floor|todate)  \(.metodo)  \(.url|sub("^https?://[^/]+";"")|sub("\\?.*";"?…"))  -> \(.codigo)"' /tmp/l.json || true
+          jq -r 'if .error then "erro logs: \(.error|tostring|.[0:200])" else "linhas: \((.result//[])|length)" end' /tmp/l.json
+          echo "== Erros/avisos da função (3 dias) =="
+          SQL2="select timestamp, metadata.level as nivel, substr(event_message,1,140) as msg from function_logs cross join unnest(metadata) as metadata where metadata.level in ('error','warning') order by timestamp desc limit 20"
+          curl -s -G -H "$H" "$API/analytics/endpoints/logs.all" --data-urlencode "sql=$SQL2" --data-urlencode "iso_timestamp_start=$INI" --data-urlencode "iso_timestamp_end=$FIM" \
+            | jq -r '(.result // [])[] | "\(.timestamp/1000000|floor|todate)  \(.nivel)  \(.msg|gsub("[0-9]{6,}";"######"))"' || true
