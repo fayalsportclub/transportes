@@ -667,14 +667,48 @@ function navItems(){
 }
 // ====== EXPORTAR LISTAS (CSV para Excel/Numbers) ======
 let EXP = null;   // cada vista define {nome, cab:[...], linhas:[[...]]} com o que está a mostrar
-function exportarCSV(x){
+// Excel (.xlsx) gerado no próprio browser, sem bibliotecas externas: o texto fica texto (zeros à esquerda,
+// telefones, acentos) e os números ficam números.
+const CRC_T = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+const crc32 = u => { let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c=CRC_T[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+function zipar(ficheiros){                       // ZIP sem compressão (formato aceite pelo Excel)
+  const enc=new TextEncoder(), partes=[], centro=[]; let off=0;
+  const u16=n=>[n&255,(n>>>8)&255], u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  for (const [nome,conteudo] of ficheiros){ const nm=enc.encode(nome), dados=enc.encode(conteudo), c=crc32(dados);
+    const loc=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(dados.length),...u32(dados.length),...u16(nm.length),...u16(0)]);
+    partes.push(loc,nm,dados);
+    centro.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(dados.length),...u32(dados.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=loc.length+nm.length+dados.length; }
+  const tamC=centro.reduce((s,x)=>s+x.length,0);
+  return new Blob([...partes,...centro,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(ficheiros.length),...u16(ficheiros.length),...u32(tamC),...u32(off),...u16(0)])],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function exportarXLSX(x){
   if (!x || !x.linhas.length) return toast("Não há linhas para exportar.");
-  const c = v => { v = v==null ? "" : String(v); return /[;"\n\r]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
-  const txt = "\ufeff" + [x.cab, ...x.linhas].map(l=>l.map(c).join(";")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([txt], {type:"text/csv;charset=utf-8"}));
-  const a = document.createElement("a"); a.href=url; a.download=`FSC-Fisio_${x.nome.replace(/[^\wÀ-ÿ-]+/g,"_")}_${hoje()}.csv`;
+  const esc = v => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const col = n => { let s=""; n++; while(n){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };
+  const cel = (v,r,c,cab) => { const ref=col(c)+r; if (v===null||v===undefined||v==="") return "";
+    if (typeof v==="number" && isFinite(v)) return `<c r="${ref}"${cab?' s="1"':""}><v>${v}</v></c>`;
+    return `<c r="${ref}" t="inlineStr"${cab?' s="1"':""}><is><t xml:space="preserve">${esc(v)}</t></is></c>`; };
+  const todas=[x.cab,...x.linhas], nc=x.cab.length;
+  const larg = x.cab.map((_,c)=>Math.min(60,Math.max(8,...todas.map(l=>String(l[c]??"").length))+2));
+  const folha = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`+
+    `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`+
+    `<cols>${larg.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>`+
+    todas.map((l,r)=>`<row r="${r+1}">${l.map((v,c)=>cel(v,r+1,c,r===0)).join("")}</row>`).join("")+
+    `</sheetData><autoFilter ref="A1:${col(nc-1)}${todas.length}"/></worksheet>`;
+  const nomeFolha = esc(x.nome.replace(/[\\\/?*\[\]:]/g," ").slice(0,31)||"Lista");
+  const blob = zipar([
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${nomeFolha}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${nomeFolha.replace(/'/g,"''")}'!$A$1:$${col(nc-1)}$${todas.length}</definedName></definedNames></workbook>`],
+    ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F6B4F"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ["xl/worksheets/sheet1.xml",folha],
+  ]);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href=url; a.download=`FSC-Fisio_${x.nome.replace(/[^\wÀ-ÿ-]+/g,"_")}_${hoje()}.xlsx`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 4000);
-  toast(`Exportadas ${x.linhas.length} linha(s).`);
+  toast(`Exportadas ${x.linhas.length} linha(s) para Excel.`);
 }
 function render(){
   EXP = null;
@@ -690,7 +724,7 @@ function render(){
     ${tabbar()}
     <main>${store.demo?`<div class="demo">${DADOS_INICIAIS?"Versão local com a lista de espera de 30/11/2026. As alterações não ficam guardadas: servem para rever os dados antes de os carregar na plataforma.":"Modo demonstração — dados fictícios. As alterações não ficam guardadas."}</div>`:""}${(V[view]||V.painel)()}</main></div>`;
   if (EXP) { const top=root.querySelector("main .top"); if (top){ let r=top.querySelector(":scope > .row"); if(!r){ r=document.createElement("div"); r.className="row"; top.appendChild(r); }
-    r.insertAdjacentHTML("beforeend", `<button class="btn" data-act="exportar" title="Exportar esta lista para Excel">⬇ Exportar (${EXP.linhas.length})</button>`); } }
+    r.insertAdjacentHTML("beforeend", `<button class="btn" data-act="exportar" title="Exportar esta lista para Excel (.xlsx)">⬇ Excel (${EXP.linhas.length})</button>`); } }
 }
 
 // ====== VISTAS ======
@@ -748,7 +782,7 @@ V.pedidos = () => {
   const l = S.pedidos.filter(p=>filtro(p)&&(!fm||(A(p.atleta_id)?.modalidade||"_")===fm)).sort((a,b)=>naFila?((A(a.atleta_id)?.modalidade||"_").localeCompare(A(b.atleta_id)?.modalidade||"_")||(FE.pos[a.id]?.n||0)-(FE.pos[b.id]?.n||0)):emEsp?a.criado_em.localeCompare(b.criado_em):b.criado_em.localeCompare(a.criado_em));
   const _mc = p => { const m=marcDe(p); return m?`${fD(diaDe(m.inicio))} ${hora(m.inicio)}`:""; };
   EXP = { nome:"Pedidos_"+(LISTAS.find(x=>x[0]===F.pedidos)?.[1]||""), cab:["N.º lista","Atleta","Modalidade","Escalão","Queixa","Dor","Capacidade","Evolução","Entrada","Dias em espera","Estado","Agendado",...(clin()?["Triagem","Prioridade","Fisioterapeuta"]:[]),"Origem","Insistências","Pedido por"],
-    linhas: l.map(p=>{ const a=A(p.atleta_id); return [FE.pos[p.id]?.n||"", a?.nome||"", modN(a?.modalidade), a?.escalao||"", p.localizacao||"", p.dor??"", CAP[p.capacidade]||"", EVO[p.evolucao]||"", fD(p.criado_em.slice(0,10)), p.estado==="pendente"?diasEsp(p):"",
+    linhas: l.map(p=>{ const a=A(p.atleta_id); return [FE.pos[p.id]?.n||"", a?.nome||"", modN(a?.modalidade), a?.escalao||"", p.localizacao||"", p.dor==null?"":+p.dor, CAP[p.capacidade]||"", EVO[p.evolucao]||"", fD(p.criado_em.slice(0,10)), p.estado==="pendente"?diasEsp(p):"",
       agendado(p)?"Agendado":(PED_EST[p.estado]||p.estado), _mc(p), ...(clin()?[TRI[p.triagem]||"", p.prioridade==="urgente"?"Prioritária":"Normal", p.fisio_responsavel?nomeP(p.fisio_responsavel):""]:[]),
       p.origem==="fsc_digital"?"FSC Digital":"FSC Fisio", p.insistencias||"", p.pedido_externo_por||nomeP(p.criado_por)]; }) };
   return `<div class="top"><div><h1>Pedidos de fisioterapia</h1><p>${clin()?"Pedidos feitos pelos diretores, pela gestão ou pelos fisioterapeutas.":"Pedidos dos atletas dos seus escalões."}</p></div><div class="row">${clin()?`<button class="btn" data-act="pedir-conf">Pedir confirmação</button><button class="btn" data-act="importar">Importar lista</button>`:""}<button class="btn p" data-act="novo-pedido">Novo pedido</button></div></div>
@@ -826,7 +860,7 @@ V.agenda = () => {
   const cabDia = d => { const J=janelasDia(d), cap=J.reduce((s,j)=>s+j.fim-j.ini,0), us=J.reduce((s,j)=>s+S.marcacoes.filter(m=>diaDe(m.inicio)===d&&m.estado!=="cancelada"&&m.fisio_id===j.fisio_id).reduce((u,m)=>{const a=minDe(m.inicio),e=a+(+m.duracao_min||0); return u+Math.max(0,Math.min(e,j.fim)-Math.max(a,j.ini));},0),0), np=S.marcacoes.filter(m=>m.proposta&&diaDe(m.inicio)===d).length;
     return `<div class="day" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${diaSem(d)}, ${fD(d)}${cap?` <span class="mute small">· ocupado ${us} de ${cap} min · livre ${Math.max(0,cap-us)} min</span>`:""}</span>${np?`<span class="row">${S.me.aprova_agendas?`<button class="btn s p" data-act="aprovar-agenda" data-id="${d}">Aprovar e publicar (${np})</button>`:chip("upd",`${np} por aprovar pelo Carlos`)}<button class="btn s" data-act="descartar-prop" data-id="${d}">Descartar proposta</button></span>`:""}</div>`; };
   EXP = { nome:"Agenda_"+({hoje:"hoje",amanha:"amanha",semana:"7_dias"}[F.agenda]||""), cab:["Dia","Hora","Duração (min)","Atleta","Modalidade","Escalão","Fisioterapeuta","Local","Estado","Proposta","Notas"],
-    linhas: l.map(m=>{ const a=A(m.atleta_id); return [fD(diaDe(m.inicio)), hora(m.inicio), m.duracao_min, a?.nome||"", modN(a?.modalidade), a?.escalao||"", m.fisio_id?nomeP(m.fisio_id):"Por definir", m.local||"", MARC[m.estado]||m.estado, m.proposta?"Sim":"", m.notas||""]; }) };
+    linhas: l.map(m=>{ const a=A(m.atleta_id); return [fD(diaDe(m.inicio)), hora(m.inicio), +m.duracao_min||"", a?.nome||"", modN(a?.modalidade), a?.escalao||"", m.fisio_id?nomeP(m.fisio_id):"Por definir", m.local||"", MARC[m.estado]||m.estado, m.proposta?"Sim":"", m.notas||""]; }) };
   return `<div class="top"><div><h1>Agenda</h1><p>Propostas a tracejado só passam a valer depois de aprovadas. A lista global junta todos os fisioterapeutas.</p></div>
   <div class="row"><button class="btn p" data-act="gerar-agenda">Gerar proposta de agenda</button><button class="btn" data-act="agenda-config">Horários e regras</button><button class="btn" data-act="whatsapp">Copiar para WhatsApp</button><button class="btn" data-act="nova-marc">Nova marcação</button></div></div>
   <div class="tabs">${[["hoje","Hoje"],["amanha","Amanhã"],["semana","Próximos 7 dias"]].map(([k,t])=>`<button class="${F.agenda===k?"on":""}" data-f="agenda" data-v="${k}">${t}</button>`).join("")}
@@ -1004,7 +1038,7 @@ V.material = () => {
   const resumoMat = `<div class="grid g2"><div class="card"><h3>Consumo nos últimos 30 dias</h3>${top.length?top.map(([k,n])=>{const m=S.materiais.find(x=>x.id===k); return `<div class="bar"><span>${h(m?.nome||"")}</span><i style="width:${n/top[0][1]*100}%"></i><b class="num">${n} ${h(m?.unidade||"")}</b></div>`;}).join(""):`<p class="empty">Sem saídas registadas.</p>`}</div>
     <div class="card"><h3>Custos da época</h3><div class="kpis" style="margin:0"><div class="kpi"><b>${recEp.length?custo.toLocaleString("pt-PT",{style:"currency",currency:"EUR"}):"—"}</b><span>Encomendas recebidas (${recEp.length})</span></div><div class="kpi ${baixos.length?"r":""}"><b>${baixos.length}</b><span>Abaixo do mínimo</span></div></div>${semPreco?`<p class="small mute">${semPreco} artigo(s) recebido(s) sem preço: não entram no total.</p>`:""}</div></div>`;
   if (F.mat==="stock") EXP = { nome:"Material_stock", cab:["Material","Categoria","Stock","Unidade","Mínimo","Abaixo do mínimo","Fornecedor"],
-    linhas: S.materiais.filter(m=>m.ativo!==false).map(m=>[m.nome, CATMAT[m.categoria]||"", m.stock, m.unidade||"", m.stock_minimo, +m.stock<+m.stock_minimo?"Sim":"", m.fornecedor||""]) };
+    linhas: S.materiais.filter(m=>m.ativo!==false).map(m=>[m.nome, CATMAT[m.categoria]||"", +m.stock, m.unidade||"", +m.stock_minimo, +m.stock<+m.stock_minimo?"Sim":"", m.fornecedor||""]) };
   if (F.mat==="stock") return head + resumoMat + `<div class="card"><table class="stack"><thead><tr><th>Material</th><th>Categoria</th><th class="num">Stock</th><th class="num">Mínimo</th><th>Fornecedor</th><th>Ajustar</th></tr></thead><tbody>
   ${S.materiais.filter(m=>m.ativo!==false).sort((a,b)=>(+a.stock-+a.stock_minimo)-(+b.stock-+b.stock_minimo)).map(m=>`<tr><td><b>${h(m.nome)}</b></td><td>${h(CATMAT[m.categoria])}</td>
   <td class="num" style="${+m.stock<+m.stock_minimo?"color:var(--red);font-weight:700":""}">${h(m.stock)} ${h(m.unidade)}</td><td class="num">${h(m.stock_minimo)}</td><td>${h(m.fornecedor||"")}</td>
@@ -1014,7 +1048,7 @@ V.material = () => {
   const encs = S.encomendas.filter(e=>fe==="todas"||e.estado===fe).sort((a,b)=>b.numero-a.numero);
   EXP = { nome:"Encomendas", cab:["Encomenda","Estado","Fornecedor","Artigo","Quantidade","Preço unitário (€)","Total (€)","Criada em","Criada por"],
     linhas: encs.flatMap(e=>{ const it=S.itens.filter(i=>i.encomenda_id===e.id); const base=[e.numero, ENC[e.estado]||e.estado, e.fornecedor||""]; const fim=[fD(e.criada_em.slice(0,10)), nomeP(e.criada_por)];
-      return it.length ? it.map(i=>[...base, i.descricao, i.quantidade, i.preco_unit!=null?(+i.preco_unit).toFixed(2).replace(".",","):"", i.preco_unit!=null?(+i.quantidade*+i.preco_unit).toFixed(2).replace(".",","):"", ...fim]) : [[...base,"","","","",...fim]]; }) };
+      return it.length ? it.map(i=>[...base, i.descricao, +i.quantidade, i.preco_unit!=null?Math.round(+i.preco_unit*100)/100:"", i.preco_unit!=null?Math.round(+i.quantidade*+i.preco_unit*100)/100:"", ...fim]) : [[...base,"","","","",...fim]]; }) };
   const etabs = `<div class="tabs">${ETABS.map(([k,t])=>`<button class="${fe===k?"on":""}" data-f="encEst" data-v="${k}">${t} (${k==="todas"?S.encomendas.length:S.encomendas.filter(e=>e.estado===k).length})</button>`).join("")}</div>`;
   return head + etabs + (encs.length?encs.map(e=>{const it=S.itens.filter(i=>i.encomenda_id===e.id); const tot=it.reduce((s,i)=>s+(+i.preco_unit||0)*+i.quantidade,0);
     const cls={rascunho:"recusado",submetida:"pendente",aprovada:"aceite",recusada:"indisponivel",encomendada:"condicionado",recebida:"apto"}[e.estado];
@@ -1539,7 +1573,7 @@ document.addEventListener("click", async ev => {
     ${clin()?`<label>Notas</label><textarea name="seguro_notas">${h(e.seguro_notas||"")}</textarea>`:""}
     <div class="rr-sec"><h4>📎 Documentos do seguro</h4>${listaAnexos((S.anexos||[]).filter(x=>x.tipo==="seguro"&&x.episodio_id===(e.id||e.episodio_id)))}<button type="button" class="btn s" data-act="anexar" data-id="${h(e.id||e.episodio_id)}" data-t="seguro" style="margin-top:6px">Anexar documento do seguro</button><p class="small mute" style="margin:6px 0 0">Guarde primeiro as alterações acima, se as fez.</p></div>`,
     async()=>{ const o=fd(); await run(()=>store.atualizarSeguro(id,{seguro_estado:o.seguro_estado,seguro_data:nul(o.seguro_data),seguro_seguradora:o.seguro_seguradora||null,seguro_processo:o.seguro_processo||null,seguro_notas:clin()?(o.seguro_notas||null):(e.seguro_notas??null)}),"Seguro atualizado."); }); }
-  if (act==="exportar") return exportarCSV(EXP);
+  if (act==="exportar") return exportarXLSX(EXP);
   if (act==="whatsapp"){ const t=textoWhats(); return modal("Lista para WhatsApp", `<pre class="wa" id="watxt">${h(t)}</pre><button type="button" class="btn p" data-act="copiar">Copiar texto</button>`, null); }
   if (act==="copiar"){ const t=document.getElementById("watxt").textContent; try { await navigator.clipboard.writeText(t); toast("Copiado. Cole no WhatsApp."); } catch { const r=document.createRange(); r.selectNodeContents(document.getElementById("watxt")); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Texto selecionado: use Copiar."); } return; }
   if (act==="novo-mat"||act==="editar-mat"){ const m=act==="editar-mat"?S.materiais.find(x=>x.id===id):{}; return modal(m.id?"Editar material":"Novo material", `<label>Nome</label><input name="nome" required value="${h(m.nome||"")}">
