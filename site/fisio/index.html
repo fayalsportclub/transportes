@@ -660,10 +660,10 @@ function navItems(){
   const hojeN = S.marcacoes.filter(m=>diaDe(m.inicio)===hoje()&&m.estado==="marcada").length;
   const baixo = S.materiais.filter(m=>+m.stock < +m.stock_minimo).length;
   const encAprov = S.encomendas.filter(e=>e.estado==="aprovada").length, encSub = S.encomendas.filter(e=>e.estado==="submetida").length;
-  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["marcacoes","Marcações",(S.agendaDir||[]).filter(m=>diaDe(m.inicio)>=hoje()&&m.estado==="marcada").length],["atletas","Os meus atletas"],...(S.me.gere_encomendas?[["material","Encomendas",encAprov]]:[]),["ajuda","Ajuda"]];
+  if (!clin()) return [["painel","Painel"],["pedidos","Pedidos",pend],["marcacoes","Marcações",(S.agendaDir||[]).filter(m=>diaDe(m.inicio)>=hoje()&&m.estado==="marcada").length],["atletas","Os meus atletas"],["seguro","Seguro desportivo"],...(S.me.gere_encomendas?[["material","Encomendas",encAprov]]:[]),["ajuda","Ajuda"]];
   const it = [["painel","Painel"],["pedidos","Pedidos",pend],["agenda","Agenda",hojeN],["atletas","Atletas"],["material","Material",S.me.papel==="admin"?encSub+encAprov||baixo:baixo],["relatorios","Relatórios"]];
   if (S.me.papel==="admin") it.push(["utilizadores","Utilizadores"]);
-  it.push(["ajuda","Ajuda"]);
+  it.push(["seguro","Seguro desportivo"]); it.push(["ajuda","Ajuda"]);
   return it;
 }
 // ====== EXPORTAR LISTAS (CSV para Excel/Numbers) ======
@@ -1134,6 +1134,42 @@ V.relatorios = () => {
 };
 
 // ====== AJUDA (guia por perfil) ======
+// Seguro desportivo (dados públicos da AFH: Comunicado Oficial n.º 2, 10/07/2026; manual de procedimentos 2026/27)
+const SEGURO = {apolice:"208246640", seguradora:"Allianz Portugal (mediação AON)", tomador:"Associação de Futebol da Horta", epoca:"2026/27",
+  email:"trustallianz@trustsaude.pt", reembolsos:"reembolsos@trustsaude.pt", tel:"222 061 814", horario:"dias úteis, 8h30–19h00", pdf:"docs/participacao-sinistro-allianz.pdf"};
+V.seguro = () => `<div class="top"><div><h1>Seguro desportivo</h1><p>Participação de acidente em treino ou jogo · época ${SEGURO.epoca}</p></div>
+  <a class="btn p" style="text-decoration:none" href="${SEGURO.pdf}" download="Participacao_sinistro_Allianz.pdf">Descarregar formulário (PDF)</a></div>
+  <div class="card"><table><tbody>
+    <tr><th style="text-align:left">Apólice</th><td><b style="font-size:20px">${SEGURO.apolice}</b> <button class="btn s" data-act="copiar-apolice">Copiar</button></td></tr>
+    <tr><th style="text-align:left">Seguradora</th><td>${SEGURO.seguradora}</td></tr>
+    <tr><th style="text-align:left">Tomador do seguro</th><td>${SEGURO.tomador}</td></tr>
+    <tr><th style="text-align:left">Enviar a participação para</th><td><a href="mailto:${SEGURO.email}">${SEGURO.email}</a></td></tr>
+    <tr><th style="text-align:left">Gestora (Trust)</th><td>${SEGURO.tel} · ${SEGURO.horario}</td></tr>
+    <tr><th style="text-align:left">Prazo</th><td><b>5 dias úteis</b> a contar do acidente</td></tr></tbody></table></div>
+  <div class="card" style="border-left:4px solid var(--red)"><b>Urgência primeiro.</b> Traumatismo grave, deformidade, perda de sensibilidade, dor muito intensa ou pancada na cabeça com sintomas: urgência ou 112. A participação faz-se depois. Peça sempre o relatório da urgência.</div>
+  <div class="card help"><h3>Como preencher (página 1)</h3><ol>
+    <li><b>Apólice:</b> ${SEGURO.apolice}. O campo «Processo» fica em branco (é a Trust que o atribui).</li>
+    <li><b>Tomador do Seguro:</b> ${SEGURO.tomador}. Não é o clube.</li>
+    <li><b>Dados do Sinistrado:</b> marque «Sinistrado» e preencha nome completo, morada, NIF, telefone, email, estado civil, profissão (ou «estudante»), data de nascimento e documento de identificação (CC e número). Atleta menor: dados do atleta e contactos do encarregado de educação.</li>
+    <li><b>IBAN</b> para reembolsos: do atleta, ou do encarregado de educação se for menor. Junte o comprovativo bancário com o nome do titular.</li>
+    <li><b>Descrição do sinistro:</b> data, <b>hora</b> (não deixe em branco: é motivo de devolução), local (ex.: «Treino do Fayal Sport Club, Horta») e o que aconteceu, com o gesto e a parte do corpo (ex.: «ao rodar para rematar sentiu estalar o joelho esquerdo, sem contacto»). Autoridade: normalmente «Não». Testemunhas: indique se houve.</li>
+    <li><b>Danos corporais:</b> lesões e zona do corpo como constam do relatório, quem prestou os primeiros socorros, regime (normalmente «Ambulatório»), data da 1.ª assistência e hospital (ex.: Hospital da Horta, n.º do episódio de urgência).</li>
+    <li><b>Responsabilidades</b> e <b>Outro seguro:</b> só se houver terceiro responsável ou outro seguro; caso contrário, «Não».</li></ol>
+  <h3>Página 2 — assinaturas</h3><ol>
+    <li><b>Declaração</b> (autorização de dados): nome, CC, validade e data do acidente. Assina o atleta, ou o <b>encarregado de educação</b> se for menor, com assinatura igual à do CC.</li>
+    <li><b>Carimbo / Tomador do Seguro:</b> tem de ser assinado e carimbado pela <b>AFH</b>. Sem isto a Trust devolve a participação. O clube também assina e carimba.</li></ol>
+  <h3>Enviar</h3><ol>
+    <li>Por email para <a href="mailto:${SEGURO.email}">${SEGURO.email}</a>, com o assunto «Participação de Sinistro – Apólice ${SEGURO.apolice} – [nome do atleta] – Fayal Sport Club».</li>
+    <li>Anexos: participação assinada (as 2 páginas), relatório da urgência ou do médico, cópia do CC do atleta (e do encarregado de educação, se menor), comprovativo do IBAN e ficha de inscrição (Score/FPF).</li>
+    <li>Peça confirmação de receção e o <b>número de processo</b>. Indique-o sempre no assunto dos emails seguintes.</li>
+    <li>Na FSC Fisio, no atleta, use <b>Seguro</b> para atualizar o estado (ex.: «Ativação solicitada»).</li></ol>
+  <h3>Depois da participação</h3><ul>
+    <li><b>Autorização prévia:</b> consultas, exames e tratamentos só depois de autorizados pela Trust (${SEGURO.email} ou ${SEGURO.tel}).</li>
+    <li><b>Franquia</b> por processo, paga pelo atleta diretamente ao prestador: €200 sem cirurgia e €400 com cirurgia, na rede Trust; €750 fora da rede. Use a rede que a Trust indicar.</li>
+    <li><b>Não há caução.</b> Nunca transfira dinheiro para um IBAN que chegue por email sem confirmar pelo ${SEGURO.tel}.</li>
+    <li><b>Reembolsos</b> (só com número de processo): ${SEGURO.reembolsos}, com o Impresso de Apresentação de Despesas, recibos em nome do atleta, prescrição médica e comprovativo do IBAN.</li></ul>
+  <p class="small mute">Fonte: AFH, Comunicado Oficial n.º 2 (10/07/2026) e manual de procedimentos da apólice ${SEGURO.epoca}. O formulário preenchido não é carregado na plataforma.</p></div>`;
+
 V.ajuda = () => {
   const instalar = `<h2>Instalar no telemóvel</h2><ul><li><b>iPhone:</b> abra a plataforma no Safari → botão Partilhar → «Adicionar ao ecrã principal».</li><li><b>Android:</b> abra no Chrome → menu ⋮ → «Instalar aplicação» ou «Adicionar ao ecrã principal».</li></ul>
     <p class="small mute">A aplicação não guarda dados no telemóvel para usar sem rede: assim nenhum dado de saúde fica no aparelho.</p>`;
@@ -1504,6 +1540,7 @@ document.addEventListener("click", async ev => {
   if (act==="aprovar-agenda"){ const n=S.marcacoes.filter(m=>m.proposta&&diaDe(m.inicio)===id).length; return modal(`Aprovar agenda — ${diaSem(id)} ${fDc(id)}`, `<p>As <b>${n}</b> marcações propostas passam a valer e os diretores das equipas são notificados na plataforma.</p>`, async()=>{ await run(()=>store.aprovarAgenda(id),"Agenda aprovada e publicada."); },"Aprovar e publicar"); }
   if (act==="descartar-prop") return modal(`Descartar proposta — ${diaSem(id)} ${fDc(id)}`, `<p>As marcações propostas (ainda não aprovadas) deste dia são apagadas. As marcações aprovadas não são afetadas.</p>`, async()=>{ await run(()=>store.apagarPropostas(id),"Proposta descartada."); },"Descartar");
   if (act==="painel") return detalhePainel(b.dataset.v);
+  if (act==="copiar-apolice"){ try{ await navigator.clipboard.writeText(SEGURO.apolice); toast("Número da apólice copiado."); }catch{ toast(SEGURO.apolice); } return; }
   if (act==="ler-notif") return run(()=>store.lerNotificacoes(),null);
   if (act==="cfg-del"){ const t=b.dataset.t; await run(()=>store.cfgApagar(t,id),"Removido."); return formAgendaConfig(); }
   if (act==="cfg-add-hor"){ const fis=S.perfis.filter(p=>["fisio","admin"].includes(p.papel)&&p.ativo!==false); return modal("Adicionar horário", `<label>Fisioterapeuta</label><select name="fisio_id">${opts(Object.fromEntries(fis.map(p=>[p.id,p.nome])),"")}</select><label>Dia da semana</label><select name="dia">${opts(Object.fromEntries(DIAS_S.map((d,i)=>[i,d])),"2")}</select><div class="f2"><div><label>Início</label><input type="time" name="ini" value="18:30"></div><div><label>Fim</label><input type="time" name="fim" value="21:30"></div></div>`,
