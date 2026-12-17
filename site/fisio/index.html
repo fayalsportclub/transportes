@@ -155,6 +155,7 @@ pre.wa{white-space:pre-wrap;background:var(--fsc2);border-radius:8px;padding:12p
 .sgb{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .sgb .n{font:700 30px/1 "Barlow Semi Condensed",Barlow,sans-serif;color:var(--fsc)}
 .sgb .l{font-size:13px;line-height:1.25;color:var(--mute)}
+.clk{cursor:pointer;transition:border-color .15s,box-shadow .15s}.clk:hover,.clk:focus-visible{border-color:var(--fsc);box-shadow:0 1px 6px rgb(0 0 0/.08);outline:none}.clk .ver{display:block;font-size:12px;color:var(--fsc);margin-top:4px}
 .sgb.zero .n{color:light-dark(#c3ccc6,#3c4a41)}
 .sgb.on{background:var(--fsc2);border-color:transparent}
 .sgb.alerta{background:var(--ambbg);border-color:transparent}.sgb.alerta .n{color:var(--amb)}
@@ -734,8 +735,10 @@ V.painel = () => {
   const est = S.estado.filter(e=>at.has(e.atleta_id));
   const n = k => est.filter(e=>e.disponibilidade===k).length;
   const pend = S.pedidos.filter(emEspera);
-  const kp = `<div class="kpis"><div class="kpi"><b>${pend.length}</b><span>Pedidos pendentes</span></div><div class="kpi g"><b>${est.length}</b><span>Em tratamento</span></div>
-    <div class="kpi r"><b>${n("indisponivel")}</b><span>Indisponíveis</span></div><div class="kpi a"><b>${n("condicionado")+n("por_avaliar")}</b><span>Condicionados / por avaliar</span></div></div>`;
+  PAINEL = {trat:["Em tratamento",est], indisp:["Indisponíveis",est.filter(e=>e.disponibilidade==="indisponivel")], cond:["Condicionados / por avaliar",est.filter(e=>["condicionado","por_avaliar"].includes(e.disponibilidade))]};
+  const kpiB = (cls,v,t,attr) => `<div class="kpi ${cls} clk" role="button" tabindex="0" ${attr} title="Ver detalhe"><b>${v}</b><span>${t}</span></div>`;
+  const kp = `<div class="kpis">${kpiB("",pend.length,"Pedidos pendentes",`data-nav="pedidos"`)}${kpiB("g",est.length,"Em tratamento",`data-act="painel" data-v="trat"`)}
+    ${kpiB("r",n("indisponivel"),"Indisponíveis",`data-act="painel" data-v="indisp"`)}${kpiB("a",n("condicionado")+n("por_avaliar"),"Condicionados / por avaliar",`data-act="painel" data-v="cond"`)}</div>`;
   const lista = est.length ? `<table class="stack"><thead><tr><th>Atleta</th><th>Equipa</th><th>Estado</th><th>Seguro desportivo</th><th>Regresso previsto</th></tr></thead><tbody>${est.sort((a,b)=>a.disponibilidade.localeCompare(b.disponibilidade)).map(e=>{const a=A(e.atleta_id);
     return `<tr class="${clin()?"click":""}" data-atleta="${h(a.id)}"><td><b>${nomeAt(a)}</b></td><td>${h(tag(a))}</td><td>${estadoCell(a.id)}</td><td>${seguroCell(a.id,!clin())}</td><td>${fD(e.previsao_regresso)}</td></tr>`;}).join("")}</tbody></table>`
     : `<p class="empty">Nenhum atleta em tratamento.</p>`;
@@ -753,9 +756,10 @@ V.painel = () => {
   const grp = k => epsA.filter(e=>e.proximo_passo===k);
   const reavDev = grp("reavaliacao").filter(e=>!e.proxima_data||e.proxima_data<=addD(hoje(),7));
   const SEG_G = [["Continuidade",grp("tratamento")],["Reavaliações (7 dias)",reavDev],["Monitorização",grp("monitorizacao")],["Exercício autónomo",grp("exercicio")],["Referenciados",grp("referenciacao")],["Sem próximo passo",epsA.filter(e=>!e.proximo_passo),"alerta"]];
-  const segBox = ([t,l,alerta]) => `<div class="sgb ${l.length?(alerta||"on"):"zero"}"><b class="n">${l.length}</b><span class="l" title="${h(t)}">${h(t)}</span></div>`;
+  SEG_G.forEach(([t,l],i)=>{ PAINEL["seg"+i]=[t,l.map(e=>S.estado.find(x=>x.episodio_id===e.id)||{atleta_id:e.atleta_id,proxima_data:e.proxima_data})]; });
+  const segBox = ([t,l,alerta],i) => `<div class="sgb ${l.length?(alerta||"on")+" clk":"zero"}" ${l.length?`role="button" tabindex="0" data-act="painel" data-v="seg${i}" title="Ver detalhe"`:""}><b class="n">${l.length}</b><span class="l" title="${h(t)}">${h(t)}</span></div>`;
   const segNomes = ([t,l]) => !l.length ? "" : `<div class="seg-l"><span>${h(t)}</span>${l.slice(0,12).map(e=>`<a class="nm" data-atleta="${h(e.atleta_id)}">${h(A(e.atleta_id)?.nome||"")}</a>`).join("")}${l.length>12?`<span class="small mute">+${l.length-12}</span>`:""}</div>`;
-  const seguimento = `<div class="card"><h3>Seguimento dos processos <a href="#agenda" data-nav="agenda" class="small">gerar agenda</a></h3><div class="seg-grid">${SEG_G.map(segBox).join("")}</div>${SEG_G.map(segNomes).join("")}</div>`;
+  const seguimento = `<div class="card"><h3>Seguimento dos processos <a href="#agenda" data-nav="agenda" class="small">gerar agenda</a></h3><div class="seg-grid">${SEG_G.map((g,i)=>segBox(g,i)).join("")}</div>${SEG_G.map(segNomes).join("")}</div>`;
   return head + kp + notifCard + seguimento + `<div class="grid g2"><div>
     <div class="card"><h3>Pedidos pendentes <a href="#pedidos" data-nav="pedidos" class="small">ver todos</a></h3>${pend.length?pend.slice(0,5).map(cartaoPedidoCurto).join(""):`<p class="empty">Sem pedidos pendentes.</p>`}</div>
     <div class="card"><h3>Atendimentos de hoje <a href="#agenda" data-nav="agenda" class="small">agenda</a></h3>${hj.length?hj.map(linhaMarc).join(""):`<p class="empty">Sem marcações para hoje.</p>`}</div>
@@ -764,6 +768,13 @@ V.painel = () => {
     <div class="card"><h3>Material abaixo do mínimo</h3>${baixo.length?`<table><tbody>${baixo.map(m=>`<tr><td>${h(m.nome)}</td><td class="num"><b style="color:var(--red)">${h(m.stock)}</b> / ${h(m.stock_minimo)} ${h(m.unidade)}</td></tr>`).join("")}</tbody></table><button class="btn s" data-act="nova-enc" style="margin-top:10px">Criar encomenda</button>`:`<p class="empty">Stock em ordem.</p>`}</div>
     </div></div><div class="card"><h3>Atletas em tratamento</h3>${lista}</div>`;
 };
+let PAINEL = {};
+function detalhePainel(k){ const d=PAINEL[k]; if(!d) return; const [t,l]=d;
+  const ord = {indisponivel:0,por_avaliar:1,condicionado:2,apto:3};
+  const linhas = [...l].sort((a,b)=>(ord[a.disponibilidade]??9)-(ord[b.disponibilidade]??9)||String(A(a.atleta_id)?.nome||"").localeCompare(A(b.atleta_id)?.nome||""));
+  modal(`${t} (${l.length})`, l.length ? `<table class="stack"><thead><tr><th>Atleta</th><th>Equipa</th><th>Estado</th><th>${k.startsWith("seg")?"Próxima data":"Regresso previsto"}</th></tr></thead><tbody>${linhas.map(e=>{ const a=A(e.atleta_id)||{};
+    return `<tr class="${clin()?"click":""}" data-atleta="${h(e.atleta_id)}"><td><b>${nomeAt(a)}</b></td><td>${h(tag(a))}</td><td>${estadoCelula(e.atleta_id)}</td><td>${fD(k.startsWith("seg")?e.proxima_data:e.previsao_regresso)}</td></tr>`; }).join("")}</tbody></table>${clin()?`<p class="small mute">Toque num atleta para abrir a ficha.</p>`:""}` : `<p class="empty">Nenhum atleta.</p>`);
+}
 function cartaoPedidoCurto(p){ const a=A(p.atleta_id); const FE=filaEspera();
   return `<div class="ap apc"><div><b>${nomeAt(a)}</b> <span class="mute small">${h(tag(a))}</span><br><span class="small">${h(p.localizacao)} · dor ${h(p.dor??"—")}/10 · ${h(CAP[p.capacidade]||"")}</span></div>
   <div class="row">${chipAlerta(p)}${posChip(FE,p)}${chipAgendado(p)}${p.origem==="fsc_digital"?chip("",`FSC Digital${p.pedido_externo_por?" · "+p.pedido_externo_por:""}`):""}${p.origem==="fsc_digital"&&!p.form_preenchido_em?chip("pendente","Formulário por preencher"):""}${p.insistencias?`<span class="chip pendente" title="Última: ${h(fD((p.ultima_insistencia_em||"").slice(0,10)))}${p.ultima_insistencia_por?" — "+h(p.ultima_insistencia_por):""}">Insistência${p.insistencias>1?" ×"+p.insistencias:""} · ${h(fD((p.ultima_insistencia_em||"").slice(0,10)))}${p.ultima_insistencia_por?" · "+h(p.ultima_insistencia_por.split(" — ")[0]):""}</span>`:""}${p.prioridade==="urgente"?chip("urgente","Prioritário"):""}${p.pedido_celere?chip("","Necessidade competitiva"):""}${clin()?(p.triagem?chip("f-tratamento",TRI[p.triagem]):`<button class="btn s p" data-act="triar" data-id="${h(p.id)}">Triar</button>`):chip("pendente",p.triagem?TRI_DIR[p.triagem]:"Por triar")}</div></div>`; }
@@ -1447,12 +1458,13 @@ function formEnc(e={}){
 }
 
 // ====== EVENTOS ======
+document.addEventListener("keydown", ev => { if((ev.key==="Enter"||ev.key===" ")&&ev.target.matches?.(".clk[role=button]")){ ev.preventDefault(); ev.target.click(); } });
 document.addEventListener("click", async ev => {
   const nav = ev.target.closest("[data-nav]"); if (nav){ ev.preventDefault(); fecharModal(); view = nav.dataset.nav; location.hash = view; render(); scrollTo(0,0); return; }
   const fbtn = ev.target.closest("[data-f]"); if (fbtn){ F[fbtn.dataset.f] = fbtn.dataset.v; render(); return; }
   const b = ev.target.closest("[data-act]");
   const at = ev.target.closest("[data-atleta]");
-  if (!b && at && at.dataset.atleta && clin()){ ev.preventDefault(); sel.atleta = at.dataset.atleta; view = "atleta"; location.hash="atleta"; render(); scrollTo(0,0); return; }
+  if (!b && at && at.dataset.atleta && clin()){ ev.preventDefault(); fecharModal(); sel.atleta = at.dataset.atleta; view = "atleta"; location.hash="atleta"; render(); scrollTo(0,0); return; }
   if (!b) return;
   const id = b.dataset.id, act = b.dataset.act;
   if (act==="fechar") return fecharModal();
@@ -1491,6 +1503,7 @@ document.addEventListener("click", async ev => {
   if (act==="agenda-config") return formAgendaConfig();
   if (act==="aprovar-agenda"){ const n=S.marcacoes.filter(m=>m.proposta&&diaDe(m.inicio)===id).length; return modal(`Aprovar agenda — ${diaSem(id)} ${fDc(id)}`, `<p>As <b>${n}</b> marcações propostas passam a valer e os diretores das equipas são notificados na plataforma.</p>`, async()=>{ await run(()=>store.aprovarAgenda(id),"Agenda aprovada e publicada."); },"Aprovar e publicar"); }
   if (act==="descartar-prop") return modal(`Descartar proposta — ${diaSem(id)} ${fDc(id)}`, `<p>As marcações propostas (ainda não aprovadas) deste dia são apagadas. As marcações aprovadas não são afetadas.</p>`, async()=>{ await run(()=>store.apagarPropostas(id),"Proposta descartada."); },"Descartar");
+  if (act==="painel") return detalhePainel(b.dataset.v);
   if (act==="ler-notif") return run(()=>store.lerNotificacoes(),null);
   if (act==="cfg-del"){ const t=b.dataset.t; await run(()=>store.cfgApagar(t,id),"Removido."); return formAgendaConfig(); }
   if (act==="cfg-add-hor"){ const fis=S.perfis.filter(p=>["fisio","admin"].includes(p.papel)&&p.ativo!==false); return modal("Adicionar horário", `<label>Fisioterapeuta</label><select name="fisio_id">${opts(Object.fromEntries(fis.map(p=>[p.id,p.nome])),"")}</select><label>Dia da semana</label><select name="dia">${opts(Object.fromEntries(DIAS_S.map((d,i)=>[i,d])),"2")}</select><div class="f2"><div><label>Início</label><input type="time" name="ini" value="18:30"></div><div><label>Fim</label><input type="time" name="fim" value="21:30"></div></div>`,
