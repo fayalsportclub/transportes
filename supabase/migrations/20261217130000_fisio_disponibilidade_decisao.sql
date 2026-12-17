@@ -2,6 +2,8 @@
 -- O diretor passa a ver, além do estado e das restrições de treino, desde quando vale e quem decidiu.
 -- Sem dados clínicos: só o nome do profissional e a data.
 
+set search_path = fisio, public;
+
 drop function if exists estado_atletas();
 create function estado_atletas()
 returns table (atleta_id uuid, fsc_digital_id text, nome text, modalidade modalidade, escalao text,
